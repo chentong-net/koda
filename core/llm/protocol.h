@@ -31,6 +31,14 @@ class StreamDecoder {
  private:
   bool finish_events(const std::string& reason, const std::function<bool(const LLMEvent&)>& emit);
   std::vector<LLMEvent> flush_tool_calls();
+  bool handle_content(
+      const std::string& content,
+      const std::function<bool(const LLMEvent&)>& emit);
+  bool flush_content(const std::function<bool(const LLMEvent&)>& emit);
+  bool complete_dsml(
+      const std::string& block,
+      const std::function<bool(const LLMEvent&)>& emit);
+  static std::vector<LLMEvent> parse_dsml(const std::string& block);
 
   struct PendingToolCall {
     std::string call_id;
@@ -41,6 +49,10 @@ class StreamDecoder {
   std::map<int, PendingToolCall> pending_tools_;
   bool finished_ = false;
   std::string last_finish_reason_;
+  std::string text_carry_;
+  std::string dsml_buffer_;
+  bool in_dsml_ = false;
+  bool dsml_calls_detected_ = false;
 };
 
 }  // namespace koda

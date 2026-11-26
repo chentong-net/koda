@@ -3,6 +3,8 @@
 #include "error.h"
 
 #include <algorithm>
+#include <regex>
+#include <set>
 
 namespace koda {
 namespace {
@@ -69,6 +71,88 @@ Json parse_arguments(const std::string& raw, std::string& parse_error) {
     parse_error = std::string("工具入参不是合法 JSON：") + error.what();
     return Json();
   }
+}
+
+std::string decode_xml(std::string value) {
+  std::string output;
+  for (std::size_t index = 0; index < value.size();) {
+    if (value[index] != '&') {
+      output.push_back(value[index++]);
+      continue;
+    }
+    const auto end = value.find(';', index + 1);
+    if (end == std::string::npos) {
+      output.push_back(value[index++]);
+      continue;
+    }
+    const auto entity = value.substr(index + 1, end - index - 1);
+    if (entity == "lt") output.push_back('<');
+    else if (entity == "gt") output.push_back('>');
+    else if (entity == "amp") output.push_back('&');
+    else if (entity == "quot") output.push_back('"');
+    else if (entity == "apos") output.push_back('\'');
+    else if (starts_with(entity, "#x") || starts_with(entity, "#X")) {
+      try {
+        output.push_back(static_cast<char>(std::stoul(entity.substr(2), nullptr, 16)));
+      } catch (const std::exception&) {
+        output += value.substr(index, end - index + 1);
+      }
+    } else if (!entity.empty() && entity.front() == '#') {
+      try {
+        output.push_back(static_cast<char>(std::stoul(entity.substr(1), nullptr, 10)));
+      } catch (const std::exception&) {
+        output += value.substr(index, end - index + 1);
+      }
+    } else {
+      output += value.substr(index, end - index + 1);
+    }
+    index = end + 1;
+  }
+  return output;
+}
+
+const std::vector<std::string>& dsml_openings() {
+  static const std::vector<std::string> values = {
+      "<｜｜DSML｜｜",
+      "<||DSML||",
+  };
+  return values;
+}
+
+const std::vector<std::string>& dsml_closings() {
+  static const std::vector<std::string> values = {
+      "</｜｜DSML｜｜ calls>",
+      "</||DSML|| calls>",
+      "</｜｜DSML｜｜>",
+      "</||DSML||>",
+  };
+  return values;
+}
+
+std::optional<std::pair<std::size_t, std::string>> find_marker(
+    const std::string& text,
+    const std::vector<std::string>& markers) {
+  std::optional<std::pair<std::size_t, std::string>> found;
+  for (const auto& marker : markers) {
+    const auto index = text.find(marker);
+    if (index == std::string::npos) continue;
+    if (!found || index < found->first) found = std::make_pair(index, marker);
+  }
+  return found;
+}
+
+std::string held_opening_suffix(const std::string& text) {
+  std::string held;
+  for (const auto& marker : dsml_openings()) {
+    const auto maximum = std::min(marker.size() - 1, text.size());
+    for (std::size_t length = maximum; length > held.size(); --length) {
+      if (marker.compare(marker.size() - length, length, text, text.size() - length, length) == 0) {
+        held = text.substr(text.size() - length);
+        break;
+      }
+    }
+  }
+  return held;
 }
 
 }  // namespace
@@ -258,7 +342,7 @@ bool StreamDecoder::push(
     }
     const auto content = json_string(delta, "content");
     if (!content.empty()) {
-      if (!emit(LLMEvent{"text.delta", content, "", "", Json(), "", {}, ""})) return false;
+      if (!handle_content(content, emit)) return false;
     }
     if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
       for (const auto& fragment : delta["tool_calls"]) {
@@ -303,12 +387,15 @@ void StreamDecoder::finish(const std::function<bool(const LLMEvent&)>& emit) {
 bool StreamDecoder::finish_events(
     const std::string& reason,
     const std::function<bool(const LLMEvent&)>& emit) {
+  if (!flush_content(emit)) return false;
   const auto calls = flush_tool_calls();
   for (const auto& call : calls) {
     if (!emit(call)) return false;
   }
   auto finish_reason = reason;
-  if (!calls.empty() && finish_reason == "stop") finish_reason = "tool_calls";
+  if ((!calls.empty() || dsml_calls_detected_) && finish_reason == "stop") {
+    finish_reason = "tool_calls";
+  }
   return emit(LLMEvent{"finish", "", "", "", Json(), "", {}, finish_reason});
 }
 
@@ -323,6 +410,120 @@ std::vector<LLMEvent> StreamDecoder::flush_tool_calls() {
         std::move(parse_error), {}, ""});
   }
   pending_tools_.clear();
+  return events;
+}
+
+bool StreamDecoder::handle_content(
+    const std::string& content,
+    const std::function<bool(const LLMEvent&)>& emit) {
+  std::string combined = text_carry_ + content;
+  text_carry_.clear();
+  if (in_dsml_) {
+    dsml_buffer_ += combined;
+    const auto closing = find_marker(dsml_buffer_, dsml_closings());
+    if (!closing) return true;
+    const auto end = closing->first + closing->second.size();
+    const auto block = dsml_buffer_.substr(0, end);
+    const auto rest = dsml_buffer_.substr(end);
+    dsml_buffer_.clear();
+    in_dsml_ = false;
+    if (!complete_dsml(block, emit)) return false;
+    return rest.empty() || handle_content(rest, emit);
+  }
+
+  const auto opening = find_marker(combined, dsml_openings());
+  if (opening) {
+    const auto prefix = combined.substr(0, opening->first);
+    if (!prefix.empty() &&
+        !emit(LLMEvent{"text.delta", prefix, "", "", Json(), "", {}, ""})) {
+      return false;
+    }
+    dsml_buffer_ = combined.substr(opening->first);
+    in_dsml_ = true;
+    const auto closing = find_marker(dsml_buffer_, dsml_closings());
+    if (!closing) return true;
+    const auto end = closing->first + closing->second.size();
+    const auto block = dsml_buffer_.substr(0, end);
+    const auto rest = dsml_buffer_.substr(end);
+    dsml_buffer_.clear();
+    in_dsml_ = false;
+    if (!complete_dsml(block, emit)) return false;
+    return rest.empty() || handle_content(rest, emit);
+  }
+
+  const auto held = held_opening_suffix(combined);
+  text_carry_ = held;
+  const auto visible = held.empty() ? combined : combined.substr(0, combined.size() - held.size());
+  return visible.empty() ||
+         emit(LLMEvent{"text.delta", visible, "", "", Json(), "", {}, ""});
+}
+
+bool StreamDecoder::flush_content(const std::function<bool(const LLMEvent&)>& emit) {
+  if (in_dsml_) {
+    const auto block = dsml_buffer_;
+    dsml_buffer_.clear();
+    in_dsml_ = false;
+    if (!complete_dsml(block, emit)) return false;
+  }
+  if (!text_carry_.empty()) {
+    const auto text = text_carry_;
+    text_carry_.clear();
+    if (!emit(LLMEvent{"text.delta", text, "", "", Json(), "", {}, ""})) return false;
+  }
+  return true;
+}
+
+bool StreamDecoder::complete_dsml(
+    const std::string& block,
+    const std::function<bool(const LLMEvent&)>& emit) {
+  const auto calls = parse_dsml(block);
+  if (!calls.empty()) {
+    dsml_calls_detected_ = true;
+    for (const auto& call : calls) {
+      if (!emit(call)) return false;
+    }
+    return true;
+  }
+  return block.empty() ||
+         emit(LLMEvent{"text.delta", block, "", "", Json(), "", {}, ""});
+}
+
+std::vector<LLMEvent> StreamDecoder::parse_dsml(const std::string& block) {
+  const auto normalized =
+      replace_all(block, "｜", "|");
+  const std::regex invoke_pattern(
+      R"REGEX(<(\|\|DSML\|\|)\s*invoke\s+name="([^"]+)">([\s\S]*?)</\1\s*invoke>)REGEX",
+      std::regex::icase);
+  const std::regex parameter_pattern(
+      R"REGEX(<(\|\|DSML\|\|)\s*parameter\s+name="([^"]+)"(?:\s+string="(true|false)")?\s*>([\s\S]*?)</\1\s*parameter>)REGEX",
+      std::regex::icase);
+  std::vector<LLMEvent> events;
+  for (std::sregex_iterator iterator(normalized.begin(), normalized.end(), invoke_pattern), end;
+       iterator != end;
+       ++iterator) {
+    const auto name = decode_xml((*iterator)[2].str());
+    if (name.empty()) continue;
+    Json input = Json::object();
+    const auto body = (*iterator)[3].str();
+    for (std::sregex_iterator parameter(body.begin(), body.end(), parameter_pattern), parameter_end;
+         parameter != parameter_end;
+         ++parameter) {
+      const auto key = decode_xml((*parameter)[2].str());
+      if (key.empty()) continue;
+      const auto raw = trim(decode_xml((*parameter)[4].str()));
+      if ((*parameter)[3].str() == "true") {
+        input[key] = raw;
+      } else {
+        try {
+          input[key] = raw.empty() ? Json("") : Json::parse(raw);
+        } catch (const std::exception&) {
+          input[key] = raw;
+        }
+      }
+    }
+    events.push_back(LLMEvent{
+        "tool.call", "", new_id("call"), name, std::move(input), "", {}, ""});
+  }
   return events;
 }
 
