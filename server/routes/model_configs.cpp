@@ -121,9 +121,7 @@ koda::Json connection_test(
     });
     request.max_output_tokens = 16;
     request.session_id = "koda_model_test";
-    client.stream(request, [](const koda::LLMEvent& event) {
-      return event.type != "finish";
-    });
+    client.stream(request, [](const koda::LLMEvent&) { return true; });
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - started)
                              .count();
