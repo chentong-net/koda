@@ -239,6 +239,7 @@ void write_text_atomic(const fs::path& file, std::string_view content, unsigned 
   if (descriptor < 0) {
     throw std::runtime_error("无法创建临时文件：" + temporary.generic_string() + "：" + std::strerror(errno));
   }
+  bool closed = false;
   try {
     std::size_t written = 0;
     while (written < content.size()) {
@@ -254,12 +255,13 @@ void write_text_atomic(const fs::path& file, std::string_view content, unsigned 
     if (::close(descriptor) != 0) {
       throw std::runtime_error("关闭文件失败：" + temporary.generic_string());
     }
+    closed = true;
     if (::rename(temporary.c_str(), file.c_str()) != 0) {
       throw std::runtime_error("替换文件失败：" + file.generic_string() + "：" + std::strerror(errno));
     }
     ::chmod(file.c_str(), static_cast<mode_t>(mode));
   } catch (...) {
-    ::close(descriptor);
+    if (!closed) ::close(descriptor);
     ::unlink(temporary.c_str());
     throw;
   }
