@@ -87,5 +87,10 @@ class ModelConfigStore {
 
 bool is_reasoning_effort(std::string_view value);
 const std::vector<std::string>& reasoning_efforts();
+Json test_model_connection(
+    const std::string& base_url,
+    const std::string& api_key,
+    const std::map<std::string, std::string>& headers,
+    const std::string& model);
 
 }  // namespace koda

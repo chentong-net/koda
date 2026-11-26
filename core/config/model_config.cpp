@@ -1,10 +1,12 @@
 #include "model_config.h"
 
 #include "../common/errors.h"
+#include "../llm/client.h"
 
 #include <toml.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -380,6 +382,44 @@ bool is_reasoning_effort(std::string_view value) {
 
 const std::vector<std::string>& reasoning_efforts() {
   return kReasoningEfforts;
+}
+
+Json test_model_connection(
+    const std::string& base_url,
+    const std::string& api_key,
+    const std::map<std::string, std::string>& headers,
+    const std::string& model) {
+  const auto started = std::chrono::steady_clock::now();
+  if (trim(model).empty()) {
+    return {{"ok", false}, {"latencyMs", 0}, {"model", model}, {"message", "模型 ID 尚未配置"}};
+  }
+  try {
+    LLMClient client({base_url, api_key, headers, 10, 15});
+    LLMRequest request;
+    request.model = model;
+    request.system = {"你是模型连通性测试。收到用户输入后只回复 OK，不要调用工具。"};
+    request.messages = Json::array({
+        {{"role", "user"},
+         {"content", Json::array({{{"type", "text"}, {"text", "ping"}}})}},
+    });
+    request.max_output_tokens = 16;
+    request.session_id = "koda_model_test";
+    client.stream(request, [](const LLMEvent&) { return true; });
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - started)
+                             .count();
+    return {{"ok", true}, {"latencyMs", elapsed}, {"model", model}};
+  } catch (const std::exception& error) {
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - started)
+                             .count();
+    return {
+        {"ok", false},
+        {"latencyMs", elapsed},
+        {"model", model},
+        {"message", error.what()},
+    };
+  }
 }
 
 }  // namespace koda

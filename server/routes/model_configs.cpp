@@ -1,10 +1,7 @@
 #include "model_configs.h"
 
-#include "common/log.h"
 #include "http/http_response.h"
 #include "route_utils.h"
-
-#include <chrono>
 
 namespace koda_server {
 namespace {
@@ -95,50 +92,6 @@ koda::ModelConfigPatch parse_patch(const koda::Json& body) {
   return patch;
 }
 
-koda::Json connection_test(
-    const std::string& base_url,
-    const std::string& api_key,
-    const std::map<std::string, std::string>& headers,
-    const std::string& model) {
-  const auto started = std::chrono::steady_clock::now();
-  if (koda::trim(model).empty()) {
-    return {{"ok", false}, {"latencyMs", 0}, {"model", model}, {"message", "模型 ID 尚未配置"}};
-  }
-  try {
-    koda::LLMClient client({
-        base_url,
-        api_key,
-        headers,
-        10,
-        15,
-    });
-    koda::LLMRequest request;
-    request.model = model;
-    request.system = {"你是模型连通性测试。收到用户输入后只回复 OK，不要调用工具。"};
-    request.messages = koda::Json::array({
-        {{"role", "user"},
-         {"content", koda::Json::array({{{"type", "text"}, {"text", "ping"}}})}},
-    });
-    request.max_output_tokens = 16;
-    request.session_id = "koda_model_test";
-    client.stream(request, [](const koda::LLMEvent&) { return true; });
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                             std::chrono::steady_clock::now() - started)
-                             .count();
-    return {{"ok", true}, {"latencyMs", elapsed}, {"model", model}};
-  } catch (const std::exception& error) {
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                             std::chrono::steady_clock::now() - started)
-                             .count();
-    return {
-        {"ok", false},
-        {"latencyMs", elapsed},
-        {"model", model},
-        {"message", error.what()},
-    };
-  }
-}
-
 }  // namespace
 
 void register_model_config_routes(httplib::Server& server, koda::Core& core) {
@@ -161,7 +114,7 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
   server.Post("/api/model-config-tests", [](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
     const auto patch = parse_patch(body);
-    send_json(response, 200, success_json(connection_test(
+    send_json(response, 200, success_json(koda::test_model_connection(
                                  patch.base_url,
                                  patch.api_key.value_or(""),
                                  patch.headers.value_or(std::map<std::string, std::string>{}),
@@ -187,7 +140,7 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
 
   server.Post(kModelTestPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto config = core.model_configs().require(decoded_match(request.matches, 1));
-    send_json(response, 200, success_json(connection_test(
+    send_json(response, 200, success_json(koda::test_model_connection(
                                  config.base_url,
                                  config.api_key,
                                  config.headers,
