@@ -3,6 +3,7 @@
 #include "../common/errors.h"
 #include "../common/log.h"
 #include "output.h"
+#include "web/web_tools.h"
 
 namespace koda {
 namespace {
@@ -98,12 +99,9 @@ ToolSettlement ToolRegistry::settle(
 }
 
 ToolRegistry ToolRegistry::with_web_config(const ModelConfig& config) const {
-  std::vector<ToolSpec> all;
-  for (const auto& [name, tool] : tools_) {
-    (void)name;
-    all.push_back(tool);
-  }
-  (void)config;
+  auto all = create_builtin_tools();
+  auto web = create_web_tools(config);
+  all.insert(all.end(), web.begin(), web.end());
   return ToolRegistry(std::move(all), save_output_);
 }
 
