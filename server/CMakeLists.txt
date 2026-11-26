@@ -8,11 +8,20 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../core" "${CMAKE_BINARY_DIR}/koda_core")
 endif()
 
-add_executable(koda_server main.cpp)
+file(GLOB_RECURSE KODA_SERVER_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_LIST_DIR}/*.cpp"
+)
+
+add_executable(koda_server ${KODA_SERVER_SOURCES})
 target_link_libraries(koda_server PRIVATE koda_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-  target_compile_options(koda_server PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(koda_server PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wno-deprecated-declarations
+  )
 elseif(MSVC)
   target_compile_options(koda_server PRIVATE /W4)
 endif()
