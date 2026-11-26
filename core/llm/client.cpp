@@ -58,6 +58,7 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
     headers.emplace("Authorization", "Bearer " + config_.api_key);
   }
   for (const auto& [name, value] : config_.headers) {
+    headers.erase(name);
     headers.emplace(name, value);
   }
   if (!request.session_id.empty()) headers.emplace("X-Session-Id", request.session_id);
@@ -120,6 +121,10 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
     const auto message = response_error_message(error_body);
     const auto kind = classify_http_error(result->status, "", message);
     throw LLMError(kind, "模型服务返回 " + std::to_string(result->status) + "：" + message, result->status);
+  }
+  const auto content_type = result->get_header_value("Content-Type");
+  if (!content_type.empty() && content_type.find("text/event-stream") == std::string::npos) {
+    throw LLMError("protocol", "模型服务没有返回 text/event-stream 响应");
   }
 
   if (auto payload = sse.finish()) {
