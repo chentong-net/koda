@@ -9,7 +9,7 @@ void register_image_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json(core.images().platforms()));
   });
 
-  server.Post("/api/images/prepare", [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Post("/api/images", [&core](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
     const auto path = koda::json_string(body, "path");
     if (koda::trim(path).empty()) throw koda::ValidationError("图片路径不能为空");

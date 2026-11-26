@@ -12,15 +12,14 @@ constexpr const char* kMessagesPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/messa
 constexpr const char* kTaskPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/task)";
 constexpr const char* kConfigurationPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/configuration)";
 constexpr const char* kPromptsPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/prompts)";
-constexpr const char* kInterruptPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/interrupt)";
+constexpr const char* kRunPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/run)";
 constexpr const char* kEventsPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/events)";
 constexpr const char* kPermissionPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/permissions)";
 constexpr const char* kPermissionReplyPattern =
-    R"(/api/sessions/([A-Za-z0-9_-]+)/permissions/([A-Za-z0-9_-]+)/reply)";
+    R"(/api/sessions/([A-Za-z0-9_-]+)/permissions/([A-Za-z0-9_-]+))";
 constexpr const char* kQuestionPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/questions)";
 constexpr const char* kQuestionReplyPattern =
-    R"(/api/sessions/([A-Za-z0-9_-]+)/questions/([A-Za-z0-9_-]+)/reply)";
-constexpr const char* kPinPattern = R"(/api/sessions/([A-Za-z0-9_-]+)/pin)";
+    R"(/api/sessions/([A-Za-z0-9_-]+)/questions/([A-Za-z0-9_-]+))";
 
 std::optional<std::string> optional_string(const koda::Json& body, const std::string& key) {
   if (!body.contains(key) || body[key].is_null()) return std::nullopt;
@@ -51,7 +50,7 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 201, success_json(koda::session_json(session)));
   });
 
-  server.Post("/api/sessions/bulk-delete", [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Delete("/api/sessions", [&core](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
     if (!body.contains("sessionIDs") || !body["sessionIDs"].is_array() ||
         body["sessionIDs"].empty()) {
@@ -78,7 +77,14 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     const auto session_id = decoded_match(request.matches, 1);
     require_session(core, session_id);
     const auto body = parse_json_body(request);
-    const auto session = core.sessions().rename(session_id, koda::json_string(body, "title"));
+    if (body.contains("title")) {
+      (void)core.sessions().rename(session_id, koda::json_string(body, "title"));
+    }
+    if (body.contains("pinned")) {
+      if (!body["pinned"].is_boolean()) throw koda::ValidationError("pinned 必须是布尔值");
+      (void)core.sessions().pin(session_id, body["pinned"].get<bool>());
+    }
+    const auto session = require_session(core, session_id);
     send_json(response, 200, success_json(koda::session_json(session)));
   });
 
@@ -87,17 +93,6 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     require_session(core, session_id);
     core.sessions().remove(session_id);
     send_json(response, 200, success_json());
-  });
-
-  server.Post(kPinPattern, [&core](const httplib::Request& request, httplib::Response& response) {
-    const auto session_id = decoded_match(request.matches, 1);
-    require_session(core, session_id);
-    const auto body = parse_json_body(request);
-    if (!body.contains("pinned") || !body["pinned"].is_boolean()) {
-      throw koda::ValidationError("pinned 必须是布尔值");
-    }
-    const auto session = core.sessions().pin(session_id, body["pinned"].get<bool>());
-    send_json(response, 200, success_json(koda::session_json(session)));
   });
 
   server.Get(kMessagesPattern, [&core](const httplib::Request& request, httplib::Response& response) {
@@ -149,7 +144,7 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 202, success_json({{"inputID", result["inputID"]}, {"status", "accepted"}}));
   });
 
-  server.Post(kInterruptPattern, [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Delete(kRunPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto session_id = decoded_match(request.matches, 1);
     require_session(core, session_id);
     core.sessions().interrupt(session_id);
@@ -179,7 +174,7 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json(core.permissions().pending(handle)));
   });
 
-  server.Post(kPermissionReplyPattern, [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Patch(kPermissionReplyPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto session_id = decoded_match(request.matches, 1);
     require_session(core, session_id);
     const auto handle = core.sessions().handle(session_id);
@@ -199,7 +194,7 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json(core.questions().pending(handle)));
   });
 
-  server.Post(kQuestionReplyPattern, [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Patch(kQuestionReplyPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto session_id = decoded_match(request.matches, 1);
     require_session(core, session_id);
     const auto handle = core.sessions().handle(session_id);

@@ -10,7 +10,7 @@ namespace koda_server {
 namespace {
 
 constexpr const char* kModelConfigPattern = R"(/api/model-configs/([A-Za-z0-9_-]+))";
-constexpr const char* kModelTestPattern = R"(/api/model-configs/([A-Za-z0-9_-]+)/test)";
+constexpr const char* kModelTestPattern = R"(/api/model-configs/([A-Za-z0-9_-]+)/tests)";
 
 std::map<std::string, std::string> parse_headers(const std::string& text) {
   std::map<std::string, std::string> headers;
@@ -158,7 +158,7 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 201, success_json(koda::ModelConfigStore::detail(config)));
   });
 
-  server.Post("/api/model-configs/test", [](const httplib::Request& request, httplib::Response& response) {
+  server.Post("/api/model-config-tests", [](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
     const auto patch = parse_patch(body);
     send_json(response, 200, success_json(connection_test(

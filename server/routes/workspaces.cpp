@@ -7,7 +7,6 @@ namespace koda_server {
 namespace {
 
 constexpr const char* kWorkspacePattern = R"(/api/workspaces/([A-Za-z0-9_-]+))";
-constexpr const char* kWorkspacePinPattern = R"(/api/workspaces/([A-Za-z0-9_-]+)/pin)";
 
 }  // namespace
 
@@ -34,10 +33,17 @@ void register_workspace_routes(httplib::Server& server, koda::Core& core) {
 
   server.Patch(kWorkspacePattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
-    const auto workspace = core.workspaces().rename(
-        decoded_match(request.matches, 1),
-        koda::json_string(body, "name"));
-    send_json(response, 200, success_json(koda::workspace_json(workspace)));
+    const auto id = decoded_match(request.matches, 1);
+    if (body.contains("name")) {
+      (void)core.workspaces().rename(id, koda::json_string(body, "name"));
+    }
+    if (body.contains("pinned")) {
+      if (!body["pinned"].is_boolean()) throw koda::ValidationError("pinned 必须是布尔值");
+      (void)core.workspaces().pin(id, body["pinned"].get<bool>());
+    }
+    const auto workspace = core.workspaces().get(id);
+    if (!workspace) throw koda::NotFoundError("工作区不存在");
+    send_json(response, 200, success_json(koda::workspace_json(*workspace)));
   });
 
   server.Delete(kWorkspacePattern, [&core](const httplib::Request& request, httplib::Response& response) {
@@ -45,16 +51,6 @@ void register_workspace_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json({{"deletedSessions", deleted}}));
   });
 
-  server.Post(kWorkspacePinPattern, [&core](const httplib::Request& request, httplib::Response& response) {
-    const auto body = parse_json_body(request);
-    if (!body.contains("pinned") || !body["pinned"].is_boolean()) {
-      throw koda::ValidationError("pinned 必须是布尔值");
-    }
-    const auto workspace = core.workspaces().pin(
-        decoded_match(request.matches, 1),
-        body["pinned"].get<bool>());
-    send_json(response, 200, success_json(koda::workspace_json(workspace)));
-  });
 }
 
 }  // namespace koda_server
