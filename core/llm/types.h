@@ -40,6 +40,8 @@ struct LLMClientConfig {
   std::string base_url;
   std::string api_key;
   std::map<std::string, std::string> headers;
+  int connection_timeout_seconds = 15;
+  int read_timeout_seconds = 600;
 };
 
 }  // namespace koda

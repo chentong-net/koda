@@ -42,8 +42,8 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
 
   httplib::Client client(parsed->scheme + "://" + parsed->host + ":" +
                         std::to_string(parsed->port));
-  client.set_connection_timeout(15, 0);
-  client.set_read_timeout(600, 0);
+  client.set_connection_timeout(config_.connection_timeout_seconds, 0);
+  client.set_read_timeout(config_.read_timeout_seconds, 0);
   client.set_write_timeout(60, 0);
   client.set_follow_location(true);
   client.set_keep_alive(false);
