@@ -63,9 +63,10 @@ ProviderResult post_json(
   httplib::Headers headers = {
       {"Accept", "application/json"},
       {"Authorization", "Bearer " + api_key},
-      {"Content-Type", "application/json"},
       {"User-Agent", "Koda/0.1"},
   };
+  // Post() 的重载会追加 Content-Type，确保 JSON 请求只携带一个类型头。
+  headers.erase("Content-Type");
   auto result = client.Post(
       join_url_path(parsed->base_path, path),
       headers,

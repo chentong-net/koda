@@ -52,7 +52,6 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
 
   httplib::Headers headers = {
       {"Accept", "text/event-stream"},
-      {"Content-Type", "application/json"},
   };
   if (!trim(config_.api_key).empty()) {
     headers.emplace("Authorization", "Bearer " + config_.api_key);
@@ -62,6 +61,8 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
     headers.emplace(name, value);
   }
   if (!request.session_id.empty()) headers.emplace("X-Session-Id", request.session_id);
+  // Post() 的重载会追加 Content-Type，先移除配置中的同名头以避免重复。
+  headers.erase("Content-Type");
 
   const auto body = build_request_body(request).dump();
   SseParser sse;
