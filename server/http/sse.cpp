@@ -107,7 +107,7 @@ void stream_session_events(
       "text/event-stream; charset=utf-8",
       [state](std::size_t, httplib::DataSink& sink) {
         std::unique_lock<std::mutex> lock(state->mutex);
-        state->condition.wait_for(lock, std::chrono::seconds(15), [&] {
+        state->condition.wait_for(lock, std::chrono::seconds(1), [&] {
           return state->closed || !state->frames.empty();
         });
         if (state->closed) return false;
