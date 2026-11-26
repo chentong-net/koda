@@ -13,6 +13,7 @@ file(GLOB_RECURSE KODA_SERVER_SOURCES CONFIGURE_DEPENDS
 )
 
 add_executable(koda_server ${KODA_SERVER_SOURCES})
+target_include_directories(koda_server PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
 target_link_libraries(koda_server PRIVATE koda_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
