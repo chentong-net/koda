@@ -1,14 +1,139 @@
 #include "core.h"
 
-#include <nlohmann/json.hpp>
-#include <toml.hpp>
+#include "common/log.h"
+#include "tools/tool_registry.h"
 
 namespace koda {
 
-std::string version() {
-  const auto document = toml::parse(R"(version = "0.1.0")");
-  const auto value = document["version"].value<std::string>().value_or("");
-  return nlohmann::json{{"version", value}}.at("version").get<std::string>();
+struct Core::Impl {
+  AppPaths paths = AppPaths::fixed();
+  EventHub hub;
+  EventStore store;
+  ModelConfigStore model_configs;
+  PromptProfileStore prompt_profiles;
+  SessionManager sessions;
+  PermissionService permissions;
+  QuestionService questions;
+  ImageService images;
+  Runner runner;
+  WorkspaceManager workspaces;
+  bool initialized = false;
+
+  Impl()
+      : store(paths),
+        model_configs(paths.config),
+        prompt_profiles(paths.prompt),
+        sessions(store, hub, model_configs, prompt_profiles),
+        permissions(paths),
+        runner(
+            sessions,
+            model_configs,
+            prompt_profiles,
+            permissions,
+            questions,
+            hub,
+            paths,
+            [this](const ModelConfig& config) {
+              ToolRegistry base(
+                  create_builtin_tools(),
+                  [this](std::string_view content) { return store.save_tool_output(content); });
+              return base.with_web_config(config);
+            }),
+        workspaces(
+            paths,
+            paths.home.generic_string(),
+            [this] { return sessions.list(); },
+            [this](const std::string& directory) {
+              int deleted = 0;
+              for (const auto& session : sessions.list()) {
+                if (session.directory != directory) continue;
+                try {
+                  sessions.remove(session.id);
+                  ++deleted;
+                } catch (const std::exception&) {
+                }
+              }
+              return deleted;
+            }) {
+    sessions.set_run_driver(&runner);
+  }
+};
+
+Core::Core() : impl_(std::make_unique<Impl>()) {}
+
+Core::~Core() {
+  try {
+    shutdown();
+  } catch (const std::exception&) {
+  }
+}
+
+std::string Core::version() {
+  return "0.1.0";
+}
+
+void Core::initialize() {
+  if (impl_->initialized) return;
+  impl_->store.initialize();
+  impl_->model_configs.initialize();
+  impl_->prompt_profiles.initialize();
+  impl_->workspaces.initialize();
+  impl_->initialized = true;
+  auto logger = create_logger("core");
+  logger.info("Core 初始化完成", {
+      {"workspace", impl_->paths.home.generic_string()},
+      {"dataDir", impl_->paths.state.generic_string()},
+  });
+}
+
+void Core::shutdown() {
+  if (!impl_ || !impl_->initialized) return;
+  impl_->runner.shutdown();
+  impl_->initialized = false;
+}
+
+const AppPaths& Core::paths() const {
+  return impl_->paths;
+}
+
+EventStore& Core::event_store() {
+  return impl_->store;
+}
+
+EventHub& Core::event_hub() {
+  return impl_->hub;
+}
+
+ModelConfigStore& Core::model_configs() {
+  return impl_->model_configs;
+}
+
+PromptProfileStore& Core::prompt_profiles() {
+  return impl_->prompt_profiles;
+}
+
+SessionManager& Core::sessions() {
+  return impl_->sessions;
+}
+
+PermissionService& Core::permissions() {
+  return impl_->permissions;
+}
+
+QuestionService& Core::questions() {
+  return impl_->questions;
+}
+
+ImageService& Core::images() {
+  return impl_->images;
+}
+
+WorkspaceManager& Core::workspaces() {
+  return impl_->workspaces;
+}
+
+Runner& Core::runner() {
+  return impl_->runner;
 }
 
 }  // namespace koda

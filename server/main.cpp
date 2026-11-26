@@ -3,6 +3,6 @@
 #include <iostream>
 
 int main() {
-  std::cout << "Koda " << koda::version() << '\n';
+  std::cout << "Koda " << koda::Core::version() << '\n';
   return 0;
 }

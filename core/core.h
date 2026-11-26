@@ -1,9 +1,49 @@
 #pragma once
 
-#include <string>
+#include "agent/prompt_profile.h"
+#include "config/model_config.h"
+#include "config/paths.h"
+#include "events/event_hub.h"
+#include "image/image_service.h"
+#include "permission/permission_service.h"
+#include "question/question_service.h"
+#include "runner/runner.h"
+#include "session/event_store.h"
+#include "session/runtime.h"
+#include "workspace/workspace_manager.h"
+
+#include <memory>
 
 namespace koda {
 
-std::string version();
+class Core {
+ public:
+  Core();
+  ~Core();
+
+  Core(const Core&) = delete;
+  Core& operator=(const Core&) = delete;
+
+  static std::string version();
+
+  void initialize();
+  void shutdown();
+
+  const AppPaths& paths() const;
+  EventStore& event_store();
+  EventHub& event_hub();
+  ModelConfigStore& model_configs();
+  PromptProfileStore& prompt_profiles();
+  SessionManager& sessions();
+  PermissionService& permissions();
+  QuestionService& questions();
+  ImageService& images();
+  WorkspaceManager& workspaces();
+  Runner& runner();
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
 
 }  // namespace koda
