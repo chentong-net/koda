@@ -35,7 +35,8 @@ void KodaServer::configure_http() {
   server_.set_post_routing_handler([this](const httplib::Request&, httplib::Response& response) {
     response.set_header("Access-Control-Allow-Origin", config_.cors_origin);
     response.set_header("X-Content-Type-Options", "nosniff");
-    if (response.status >= 200 && response.status < 300) {
+    if (response.status >= 200 && response.status < 300 &&
+        !response.has_header("Cache-Control")) {
       response.set_header("Cache-Control", "no-store");
     }
   });
