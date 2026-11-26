@@ -54,6 +54,10 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
     return {false, 0, 0, 0, 0, "", {"busy", "当前会话已有压缩任务在执行", {}}};
   }
   busy_ = true;
+  struct BusyReset {
+    bool& busy;
+    ~BusyReset() { busy = false; }
+  } busy_reset{busy_};
   try {
     const auto state = handle_->snapshot();
     const auto history = select_history_messages(state, input.baseline_seq);
@@ -218,7 +222,6 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
     };
   } catch (const std::exception& error) {
     logger.warn("上下文压缩异常", {{"error", error.what()}});
-    busy_ = false;
     return {false, 0, 0, 0, 0, "", {"configuration_error", error.what(), {}}};
   }
 }
