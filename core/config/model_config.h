@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -83,6 +84,7 @@ class ModelConfigStore {
       const std::optional<ModelConfig>& current);
 
   fs::path directory_;
+  mutable std::recursive_mutex mutex_;
 };
 
 bool is_reasoning_effort(std::string_view value);

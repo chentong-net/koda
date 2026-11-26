@@ -120,10 +120,12 @@ std::string render_array(const std::vector<std::string>& values) {
 ModelConfigStore::ModelConfigStore(fs::path directory) : directory_(std::move(directory)) {}
 
 void ModelConfigStore::initialize() {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   ensure_directory(directory_, 0700);
 }
 
 std::vector<ModelConfig> ModelConfigStore::list() const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   std::vector<ModelConfig> result;
   std::error_code error;
   for (const auto& entry : fs::directory_iterator(directory_, error)) {
@@ -143,6 +145,7 @@ std::vector<ModelConfig> ModelConfigStore::list() const {
 }
 
 std::optional<ModelConfig> ModelConfigStore::get(const std::string& id) const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (!valid_id(id)) return std::nullopt;
   const auto file = file_for(id);
   std::error_code error;
@@ -165,6 +168,7 @@ ModelConfig ModelConfigStore::first() const {
 }
 
 ModelConfig ModelConfigStore::create(const ModelConfigPatch& patch) {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   auto config = apply_patch(patch, std::nullopt);
   config.id = random_hex(16);
   validate(config);
@@ -173,6 +177,7 @@ ModelConfig ModelConfigStore::create(const ModelConfigPatch& patch) {
 }
 
 ModelConfig ModelConfigStore::update(const std::string& id, const ModelConfigPatch& patch) {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto current = require(id);
   auto config = apply_patch(patch, current);
   validate(config);
@@ -181,6 +186,7 @@ ModelConfig ModelConfigStore::update(const std::string& id, const ModelConfigPat
 }
 
 void ModelConfigStore::remove(const std::string& id) {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   (void)require(id);
   std::error_code error;
   fs::remove(file_for(id), error);

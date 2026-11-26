@@ -36,15 +36,18 @@ WorkspaceManager::WorkspaceManager(
       delete_sessions_(std::move(delete_sessions)) {}
 
 void WorkspaceManager::initialize() {
+  std::lock_guard<std::mutex> lock(mutex_);
   ensure_directory(default_directory_, 0700);
   write(synchronized());
 }
 
 std::vector<Workspace> WorkspaceManager::list() const {
+  std::lock_guard<std::mutex> lock(mutex_);
   return synchronized();
 }
 
 Workspace WorkspaceManager::add(const std::string& directory) {
+  std::lock_guard<std::mutex> lock(mutex_);
   const auto resolved = fs::absolute(expand_home(directory)).lexically_normal();
   std::error_code error;
   if (!fs::is_directory(resolved, error) || error) {
@@ -70,6 +73,7 @@ Workspace WorkspaceManager::add(const std::string& directory) {
 }
 
 Workspace WorkspaceManager::rename(const std::string& id, const std::string& name) {
+  std::lock_guard<std::mutex> lock(mutex_);
   const auto normalized = trim(name);
   if (normalized.empty()) throw ValidationError("工作区名称不能为空");
   auto workspaces = synchronized();
@@ -88,6 +92,7 @@ Workspace WorkspaceManager::rename(const std::string& id, const std::string& nam
 }
 
 Workspace WorkspaceManager::pin(const std::string& id, bool pinned) {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto workspaces = synchronized();
   const auto iterator = std::find_if(workspaces.begin(), workspaces.end(), [&](const Workspace& item) {
     return item.id == id;
@@ -106,6 +111,7 @@ Workspace WorkspaceManager::pin(const std::string& id, bool pinned) {
 }
 
 int WorkspaceManager::remove(const std::string& id) {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto workspaces = synchronized();
   const auto iterator = std::find_if(workspaces.begin(), workspaces.end(), [&](const Workspace& item) {
     return item.id == id;
@@ -127,6 +133,7 @@ int WorkspaceManager::remove(const std::string& id) {
 }
 
 std::optional<Workspace> WorkspaceManager::get(const std::string& id) const {
+  std::lock_guard<std::mutex> lock(mutex_);
   for (const auto& workspace : synchronized()) {
     if (workspace.id == id) return workspace;
   }
@@ -135,6 +142,7 @@ std::optional<Workspace> WorkspaceManager::get(const std::string& id) const {
 
 std::optional<Workspace> WorkspaceManager::find_by_directory(
     const std::string& directory) const {
+  std::lock_guard<std::mutex> lock(mutex_);
   const auto resolved = fs::absolute(expand_home(directory)).lexically_normal().generic_string();
   for (const auto& workspace : synchronized()) {
     if (workspace.directory == resolved) return workspace;

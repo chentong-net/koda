@@ -72,10 +72,12 @@ bool valid_custom_id(const std::string& id) {
 PromptProfileStore::PromptProfileStore(fs::path directory) : directory_(std::move(directory)) {}
 
 void PromptProfileStore::initialize() const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   ensure_directory(directory_, 0700);
 }
 
 std::vector<PromptProfile> PromptProfileStore::list() const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   std::vector<PromptProfile> custom;
   std::error_code error;
   for (const auto& entry : fs::directory_iterator(directory_, error)) {
@@ -96,6 +98,7 @@ std::vector<PromptProfile> PromptProfileStore::list() const {
 }
 
 std::optional<PromptProfile> PromptProfileStore::get(const std::string& id) const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (id == builtin_prompt_profile_id()) return builtin();
   if (!valid_custom_id(id)) return std::nullopt;
   const auto file = directory_ / (id + ".json");
@@ -115,6 +118,7 @@ PromptProfile PromptProfileStore::require(const std::string& id) const {
 }
 
 PromptProfile PromptProfileStore::create(const PromptProfileDraft& draft) const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   PromptProfile profile{
       random_hex(16),
       trim(draft.name),
@@ -134,6 +138,7 @@ PromptProfile PromptProfileStore::create(const PromptProfileDraft& draft) const 
 PromptProfile PromptProfileStore::update(
     const std::string& id,
     const PromptProfileDraft& draft) const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (id == builtin_prompt_profile_id()) throw ValidationError("内置提示配置不能修改");
   const auto current = get(id);
   if (!current) throw NotFoundError("提示配置不存在");
@@ -161,6 +166,7 @@ PromptProfile PromptProfileStore::update(
 }
 
 void PromptProfileStore::remove(const std::string& id) const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (id == builtin_prompt_profile_id()) throw ValidationError("内置提示配置不能删除");
   (void)require(id);
   std::error_code error;

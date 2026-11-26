@@ -61,6 +61,7 @@ class PermissionService {
   AppPaths paths_;
   mutable std::mutex mutex_;
   std::map<std::string, std::shared_ptr<Waiter>> waiters_;
+  mutable std::recursive_mutex storage_mutex_;
 };
 
 }  // namespace koda

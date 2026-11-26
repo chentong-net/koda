@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,7 @@ class PromptProfileStore {
   void write_file(const PromptProfile& profile) const;
 
   fs::path directory_;
+  mutable std::recursive_mutex mutex_;
 };
 
 const std::string& builtin_prompt_profile_id();

@@ -182,6 +182,7 @@ std::string PermissionService::evaluate(
 }
 
 std::vector<PermissionService::SavedRule> PermissionService::load_saved() const {
+  std::lock_guard<std::recursive_mutex> lock(storage_mutex_);
   std::error_code error;
   if (!fs::is_regular_file(paths_.permissions_file, error) || error) return {};
   try {
@@ -208,6 +209,7 @@ void PermissionService::remember(
     const std::string& directory,
     const std::string& action,
     const std::vector<std::string>& patterns) {
+  std::lock_guard<std::recursive_mutex> lock(storage_mutex_);
   auto rules = load_saved();
   std::set<std::tuple<std::string, std::string, std::string>> known;
   for (const auto& rule : rules) known.emplace(rule.directory, rule.action, rule.resource);

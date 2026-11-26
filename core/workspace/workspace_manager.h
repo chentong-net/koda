@@ -5,6 +5,7 @@
 #include "workspace.h"
 
 #include <functional>
+#include <mutex>
 #include <vector>
 
 namespace koda {
@@ -38,6 +39,7 @@ class WorkspaceManager {
   fs::path default_directory_;
   SessionLister list_sessions_;
   SessionDeleter delete_sessions_;
+  mutable std::mutex mutex_;
 };
 
 }  // namespace koda
