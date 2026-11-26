@@ -631,7 +631,10 @@ Runner::TurnResult Runner::stream_turn(
           (*task)["toolCalls"] = tool_calls;
           (*task)["repeatedToolCalls"] = repeated;
           (*task)["todoRevision"] = todo_revision;
-          if (todo_changed) (*task)["lastTodoUpdateToolCall"] = tool_calls;
+          if (todo_changed) {
+            (*task)["lastTodoUpdateToolCall"] = tool_calls;
+            task->erase("todoReminderRevision");
+          }
           (*task)["lastToolSignature"] = signature;
           (*task)["lastObservation"] = observation;
           (*task)["updatedAt"] = now_ms();
@@ -642,11 +645,16 @@ Runner::TurnResult Runner::stream_turn(
           });
         }
       } catch (const PermissionDeclinedError& error) {
+        const bool interrupted = cancelled->load(std::memory_order_acquire);
         const ToolSettlement denied{
             call.name, "error", Json(), Json::array(), {}, error.what(),
-            {{"effect", "state"}, {"failureKind", "permission"}},
+            {{"effect", "state"},
+             {"failureKind", interrupted ? "aborted" : "permission"}},
         };
         handle->append(tool_settlement_event(call.call_id, denied));
+        if (interrupted) {
+          continue;
+        }
         declined = true;
         block_task(handle, error.what());
       } catch (const std::exception& error) {
@@ -695,6 +703,16 @@ Runner::TurnResult Runner::stream_turn(
       state.task->value("toolCalls", 0) -
               state.task->value("lastTodoUpdateToolCall", 0) >=
           2;
+  if (todo_reminder && state.task) {
+    auto reminder = *state.task;
+    reminder["todoReminderRevision"] = reminder.value("todoRevision", 0);
+    reminder["updatedAt"] = now_ms();
+    handle->append({
+        {"type", "task.updated"},
+        {"timestamp", now_ms()},
+        {"task", reminder},
+    });
+  }
   const bool needs_continuation =
       !declined && !cancelled->load() && !final_turn && (!calls.empty() || todo_reminder) &&
       !phase_stops;
