@@ -173,7 +173,7 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json(koda::ModelConfigStore::detail(config)));
   });
 
-  server.Patch(kModelConfigPattern, [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Put(kModelConfigPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto config = core.model_configs().update(
         decoded_match(request.matches, 1),
         parse_patch(parse_json_body(request)));

@@ -27,7 +27,7 @@ void KodaServer::configure_http() {
 
   server_.Options(R"(/api/.*)", [](const httplib::Request&, httplib::Response& response) {
     response.status = 204;
-    response.set_header("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    response.set_header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
     response.set_header("Access-Control-Allow-Headers", "Content-Type,Accept");
     response.set_header("Access-Control-Max-Age", "86400");
   });

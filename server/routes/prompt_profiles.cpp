@@ -47,7 +47,7 @@ void register_prompt_profile_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 200, success_json(koda::PromptProfileStore::detail(profile)));
   });
 
-  server.Patch(kPromptPattern, [&core](const httplib::Request& request, httplib::Response& response) {
+  server.Put(kPromptPattern, [&core](const httplib::Request& request, httplib::Response& response) {
     const auto profile = core.prompt_profiles().update(
         decoded_match(request.matches, 1),
         parse_prompt(parse_json_body(request)));
