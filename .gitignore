@@ -5,4 +5,4 @@ reference/
 .DS_Store
 cmake-build-*/
 koda_server_config.toml
-.DS_Store
+.idea/
