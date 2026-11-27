@@ -69,14 +69,7 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
     for (const auto& message : history) {
       if (json_string(message, "role") != "compaction") candidates.push_back(message);
     }
-    const auto target = input.reason == "overflow"
-                            ? std::max<std::int64_t>(
-                                  512,
-                                  std::min(budget.target_tokens,
-                                           static_cast<std::int64_t>(before_tokens * 0.7)))
-                            : budget.target_tokens;
-    const auto keep = std::max<std::int64_t>(
-        256, std::min(budget.keep_tokens, static_cast<std::int64_t>(target * 0.25)));
+    const auto keep = budget.keep_tokens;
     std::vector<Json> tail;
     const auto head = split_head(candidates, keep, tail);
     if (head.empty() || tail.empty()) {
@@ -369,19 +362,18 @@ CompactionBudget calculate_compaction_budget(const ModelConfig& config) {
   const auto max_output = std::max<std::int64_t>(1, config.max_output_tokens);
   budget.output_tokens =
       std::max<std::int64_t>(1, std::min(max_output, budget.context_window / 4));
-  budget.safety_margin =
-      std::min<std::int64_t>(4096, std::max<std::int64_t>(256, budget.context_window / 20));
+  budget.safety_margin = std::max<std::int64_t>(1, budget.context_window / 16);
   budget.hard_input_tokens =
       std::max<std::int64_t>(1024, budget.context_window - budget.output_tokens - budget.safety_margin);
   budget.trigger_tokens = std::max<std::int64_t>(768, budget.hard_input_tokens * 85 / 100);
   budget.target_tokens = std::max<std::int64_t>(512, budget.hard_input_tokens * 65 / 100);
-  budget.keep_tokens =
-      std::max<std::int64_t>(256, std::min<std::int64_t>(8000, budget.target_tokens / 4));
+  budget.keep_tokens = std::max<std::int64_t>(1, budget.context_window / 8);
   budget.summary_output_tokens =
-      std::min<std::int64_t>(max_output,
-                             std::max<std::int64_t>(256, std::min<std::int64_t>(4096, budget.context_window / 8)));
+      std::min<std::int64_t>(
+          max_output, std::max<std::int64_t>(1, budget.context_window * 3 / 16));
   budget.summary_input_tokens =
-      std::max<std::int64_t>(512, budget.context_window - budget.summary_output_tokens - budget.safety_margin);
+      std::max<std::int64_t>(
+          1, budget.context_window - budget.summary_output_tokens - budget.safety_margin);
   return budget;
 }
 
