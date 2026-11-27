@@ -25,6 +25,7 @@ bool starts_with(std::string_view value, std::string_view prefix);
 bool ends_with(std::string_view value, std::string_view suffix);
 std::vector<std::string> split(std::string_view value, char separator);
 std::string replace_all(std::string value, std::string_view from, std::string_view to);
+std::size_t utf8_prefix_bytes(std::string_view value, std::size_t maximum_bytes);
 std::string truncate_text(std::string_view value, std::size_t maximum);
 std::string single_line(std::string_view value);
 std::string json_compact(const Json& value);

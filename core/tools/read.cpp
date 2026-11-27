@@ -120,7 +120,8 @@ ToolResult read_text(const ResolvedPath& target, const Json& input) {
   for (std::size_t index = offset; index < end; ++index) {
     auto line = lines[index];
     if (line.size() > kMaxLineLength) {
-      line = line.substr(0, kMaxLineLength) + "...（本行过长已截断）";
+      line = line.substr(0, utf8_prefix_bytes(line, kMaxLineLength)) +
+             "...（本行过长已截断）";
     }
     output << std::setw(static_cast<int>(width)) << index + 1 << '\t' << line << '\n';
   }

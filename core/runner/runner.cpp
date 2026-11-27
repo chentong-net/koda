@@ -1068,7 +1068,9 @@ std::string Runner::normalize_title(const std::string& value) {
       }
     }
   }
-  if (line.size() > 30) line = line.substr(0, 29) + "…";
+  if (line.size() > 30) {
+    line = truncate_text(line, 29);
+  }
   return line;
 }
 

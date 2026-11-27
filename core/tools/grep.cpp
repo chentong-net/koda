@@ -51,7 +51,9 @@ Json scan_file(
     const auto& line = lines[index];
     if (!std::regex_search(line, expression)) continue;
     auto text = trim(line);
-    if (text.size() > kMaxMatchLength) text = text.substr(0, kMaxMatchLength) + "...";
+    if (text.size() > kMaxMatchLength) {
+      text = text.substr(0, utf8_prefix_bytes(text, kMaxMatchLength)) + "...";
+    }
     matches.push_back({{"path", display}, {"line", index + 1}, {"text", text}});
   }
   return matches;

@@ -110,11 +110,24 @@ std::string replace_all(std::string value, std::string_view from, std::string_vi
   return value;
 }
 
+std::size_t utf8_prefix_bytes(std::string_view value, std::size_t maximum_bytes) {
+  if (maximum_bytes >= value.size()) {
+    return value.size();
+  }
+  auto end = maximum_bytes;
+  while (end > 0 &&
+         (static_cast<unsigned char>(value[end]) & 0xc0U) == 0x80U) {
+    --end;
+  }
+  return end;
+}
+
 std::string truncate_text(std::string_view value, std::size_t maximum) {
   if (value.size() <= maximum) {
     return std::string(value);
   }
-  return std::string(value.substr(0, maximum)) + "…";
+  const auto end = utf8_prefix_bytes(value, maximum);
+  return std::string(value.substr(0, end)) + "…";
 }
 
 std::string single_line(std::string_view value) {
