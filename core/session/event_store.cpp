@@ -4,6 +4,7 @@
 #include "../common/log.h"
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -148,11 +149,29 @@ Json EventStore::append_event(
   Json stored = event;
   stored["seq"] = seq;
   const auto line = stored.dump() + "\n";
-  const int descriptor = ::open(file.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
+  const int descriptor = ::open(file.c_str(), O_RDWR | O_CREAT | O_APPEND, 0600);
   if (descriptor < 0) {
     throw std::runtime_error("无法打开事件日志：" + file.generic_string());
   }
   try {
+    struct stat metadata {};
+    if (::fstat(descriptor, &metadata) != 0) {
+      throw std::runtime_error("读取事件日志状态失败：" + file.generic_string());
+    }
+    if (metadata.st_size > 0) {
+      char last = '\0';
+      const auto read_size =
+          ::pread(descriptor, &last, 1, metadata.st_size - 1);
+      if (read_size != 1) {
+        throw std::runtime_error("读取事件日志尾行失败：" + file.generic_string());
+      }
+      if (last != '\n') {
+        append_all(descriptor, "\n", file);
+        logger.warn("事件日志尾行不完整，已隔离", {
+            {"file", file.generic_string()},
+        });
+      }
+    }
     append_all(descriptor, line, file);
     if (::fsync(descriptor) != 0) {
       throw std::runtime_error("同步事件日志失败：" + file.generic_string());
