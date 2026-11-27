@@ -146,7 +146,7 @@ std::string held_opening_suffix(const std::string& text) {
   for (const auto& marker : dsml_openings()) {
     const auto maximum = std::min(marker.size() - 1, text.size());
     for (std::size_t length = maximum; length > held.size(); --length) {
-      if (marker.compare(marker.size() - length, length, text, text.size() - length, length) == 0) {
+      if (marker.compare(0, length, text, text.size() - length, length) == 0) {
         held = text.substr(text.size() - length);
         break;
       }
