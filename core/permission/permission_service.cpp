@@ -101,15 +101,24 @@ void PermissionService::reply(
   if (reply == "always") {
     const auto& request = iterator->second;
     std::vector<std::string> patterns;
+    bool exact = false;
     if (request.contains("save") && request["save"].is_array()) {
       for (const auto& pattern : request["save"]) {
         if (pattern.is_string()) patterns.push_back(pattern.get<std::string>());
       }
     }
+    if (patterns.empty() && request.contains("resources") &&
+        request["resources"].is_array()) {
+      for (const auto& resource : request["resources"]) {
+        if (resource.is_string()) patterns.push_back(resource.get<std::string>());
+      }
+      exact = !patterns.empty();
+    }
     remember(
         state.session.directory,
         json_string(request, "action"),
-        patterns);
+        patterns,
+        exact);
   }
 
   Json event = {
@@ -158,22 +167,32 @@ std::string PermissionService::evaluate(
     const Agent& agent,
     const std::string& action,
     const std::vector<std::string>& resources) const {
-  std::vector<PermissionRule> saved;
+  struct EvaluatedRule {
+    PermissionRule rule;
+    bool exact = false;
+  };
+  std::vector<EvaluatedRule> rules;
+  for (const auto& rule : agent.permissions) {
+    rules.push_back({rule, false});
+  }
   for (const auto& rule : load_saved()) {
     if (rule.directory == directory) {
-      saved.push_back({rule.action, rule.resource, "allow"});
+      rules.push_back({
+          {rule.action, rule.resource, "allow"},
+          rule.exact,
+      });
     }
   }
-
-  std::vector<PermissionRule> rules = agent.permissions;
-  rules.insert(rules.end(), saved.begin(), saved.end());
   std::string strictest_effect = "allow";
   const auto targets = resources.empty() ? std::vector<std::string>{"*"} : resources;
   for (const auto& resource : targets) {
     std::string effect = "ask";
     for (const auto& rule : rules) {
-      if (match_wildcard(rule.action, action) && match_wildcard(rule.resource, resource)) {
-        effect = rule.effect;
+      const bool resource_matches =
+          rule.exact ? rule.rule.resource == resource
+                     : match_wildcard(rule.rule.resource, resource);
+      if (match_wildcard(rule.rule.action, action) && resource_matches) {
+        effect = rule.rule.effect;
       }
     }
     strictest_effect = strictest(strictest_effect, effect);
@@ -194,6 +213,7 @@ std::vector<PermissionService::SavedRule> PermissionService::load_saved() const 
           json_string(value, "directory"),
           json_string(value, "action"),
           json_string(value, "resource"),
+          value.value("exact", false),
       };
       if (!rule.directory.empty() && !rule.action.empty() && !rule.resource.empty()) {
         result.push_back(std::move(rule));
@@ -208,24 +228,29 @@ std::vector<PermissionService::SavedRule> PermissionService::load_saved() const 
 void PermissionService::remember(
     const std::string& directory,
     const std::string& action,
-    const std::vector<std::string>& patterns) {
+    const std::vector<std::string>& patterns,
+    bool exact) {
   std::lock_guard<std::recursive_mutex> lock(storage_mutex_);
   auto rules = load_saved();
-  std::set<std::tuple<std::string, std::string, std::string>> known;
-  for (const auto& rule : rules) known.emplace(rule.directory, rule.action, rule.resource);
+  std::set<std::tuple<std::string, std::string, std::string, bool>> known;
+  for (const auto& rule : rules) {
+    known.emplace(rule.directory, rule.action, rule.resource, rule.exact);
+  }
   for (const auto& pattern : patterns) {
     if (pattern.empty()) continue;
-    if (known.emplace(directory, action, pattern).second) {
-      rules.push_back({directory, action, pattern});
+    if (known.emplace(directory, action, pattern, exact).second) {
+      rules.push_back({directory, action, pattern, exact});
     }
   }
   Json items = Json::array();
   for (const auto& rule : rules) {
-    items.push_back({
+    Json item = {
         {"directory", rule.directory},
         {"action", rule.action},
         {"resource", rule.resource},
-    });
+    };
+    if (rule.exact) item["exact"] = true;
+    items.push_back(std::move(item));
   }
   write_text_atomic(
       paths_.permissions_file,

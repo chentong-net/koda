@@ -47,6 +47,7 @@ class PermissionService {
     std::string directory;
     std::string action;
     std::string resource;
+    bool exact = false;
   };
 
   std::string evaluate(
@@ -55,7 +56,11 @@ class PermissionService {
       const std::string& action,
       const std::vector<std::string>& resources) const;
   std::vector<SavedRule> load_saved() const;
-  void remember(const std::string& directory, const std::string& action, const std::vector<std::string>& patterns);
+  void remember(
+      const std::string& directory,
+      const std::string& action,
+      const std::vector<std::string>& patterns,
+      bool exact = false);
   static std::string strictest(const std::string& left, const std::string& right);
 
   AppPaths paths_;
