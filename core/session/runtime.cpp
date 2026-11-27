@@ -40,6 +40,11 @@ ProjectedState SessionHandle::snapshot() const {
   return state_;
 }
 
+bool SessionHandle::has_pending_inputs() const {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  return !state_.pending_inputs.empty();
+}
+
 Json SessionHandle::append(Json event) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   event["sessionID"] = state_.session.id;

@@ -140,7 +140,22 @@ void Runner::finish_control(const std::string& session_id, bool aborted) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto iterator = controls_.find(session_id);
     if (iterator != controls_.end()) {
-      restart = !stopping_ && iterator->second.pending && !aborted;
+      // The wake may have been consumed by the run that is ending. Restart
+      // only when at least one admitted input is still awaiting promotion.
+      const bool wake_requested =
+          !stopping_ && iterator->second.pending && !aborted;
+      bool has_pending_inputs = false;
+      if (wake_requested) {
+        try {
+          has_pending_inputs = sessions_.handle(session_id)->has_pending_inputs();
+        } catch (const std::exception& error) {
+          logger.warn("无法检查待处理输入", {
+              {"sessionID", session_id},
+              {"error", error.what()},
+          });
+        }
+      }
+      restart = wake_requested && has_pending_inputs;
       iterator->second.running = restart;
       iterator->second.pending = false;
       iterator->second.cancelled = restart

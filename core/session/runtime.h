@@ -21,6 +21,7 @@ class SessionHandle {
 
   const std::string& id() const;
   ProjectedState snapshot() const;
+  bool has_pending_inputs() const;
   Json append(Json event);
   std::optional<PersistedContext> read_context() const;
   void save_context(const PersistedContext& context) const;
