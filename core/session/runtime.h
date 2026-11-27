@@ -44,6 +44,7 @@ struct SessionCreateInput {
   std::optional<std::string> model_config_id;
   std::optional<std::string> prompt_profile_id;
   std::optional<std::string> reasoning_effort;
+  std::optional<std::string> compaction_reasoning_effort;
 };
 
 struct SessionConfigurationInput {
@@ -51,6 +52,8 @@ struct SessionConfigurationInput {
   std::optional<std::string> prompt_profile_id;
   std::optional<std::string> reasoning_effort;
   bool clear_reasoning_effort = false;
+  std::optional<std::string> compaction_reasoning_effort;
+  bool clear_compaction_reasoning_effort = false;
 };
 
 class RunDriver {

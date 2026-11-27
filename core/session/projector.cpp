@@ -40,6 +40,18 @@ void apply_session_update(Session& session, const Json& event) {
       session.reasoning_effort = event["reasoningEffort"].get<std::string>();
     }
   }
+  if (event.contains("compactionReasoningEffort")) {
+    if (event["compactionReasoningEffort"].is_null()) {
+      session.compaction_reasoning_effort.reset();
+    } else if (event["compactionReasoningEffort"].is_string()) {
+      const auto effort = event["compactionReasoningEffort"].get<std::string>();
+      if (effort == kDefaultCompactionReasoningEffort) {
+        session.compaction_reasoning_effort.reset();
+      } else {
+        session.compaction_reasoning_effort = effort;
+      }
+    }
+  }
   if (event.contains("usage")) session.usage = usage_from_json(event["usage"]);
   if (event.contains("pinnedAt")) {
     if (event["pinnedAt"].is_null()) {

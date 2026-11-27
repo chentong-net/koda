@@ -5,9 +5,12 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace koda {
+
+inline constexpr std::string_view kDefaultCompactionReasoningEffort = "default";
 
 struct Usage {
   std::int64_t input = 0;
@@ -30,6 +33,7 @@ struct Session {
   std::string model_config_id;
   std::string prompt_profile_id;
   std::optional<std::string> reasoning_effort;
+  std::optional<std::string> compaction_reasoning_effort;
   std::string model;
   std::int64_t created_at = 0;
   std::int64_t updated_at = 0;

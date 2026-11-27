@@ -63,6 +63,8 @@ Json session_json(const Session& session) {
       {"todos", Json::array()},
   };
   if (session.reasoning_effort) result["reasoningEffort"] = *session.reasoning_effort;
+  result["compactionReasoningEffort"] =
+      session.compaction_reasoning_effort.value_or(std::string(kDefaultCompactionReasoningEffort));
   if (session.pinned_at) result["pinnedAt"] = *session.pinned_at;
   for (const auto& todo : session.todos) result["todos"].push_back(todo_json(todo));
   return result;
@@ -80,6 +82,13 @@ Session session_from_json(const Json& value) {
   session.model = json_string(value, "model");
   if (value.contains("reasoningEffort") && value["reasoningEffort"].is_string()) {
     session.reasoning_effort = value["reasoningEffort"].get<std::string>();
+  }
+  if (value.contains("compactionReasoningEffort") &&
+      value["compactionReasoningEffort"].is_string()) {
+    const auto effort = value["compactionReasoningEffort"].get<std::string>();
+    if (effort != kDefaultCompactionReasoningEffort) {
+      session.compaction_reasoning_effort = effort;
+    }
   }
   session.created_at = value.value("createdAt", std::int64_t{0});
   session.updated_at = value.value("updatedAt", std::int64_t{0});

@@ -46,6 +46,8 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
     input.model_config_id = optional_string(body, "modelConfigID");
     input.prompt_profile_id = optional_string(body, "promptProfileID");
     input.reasoning_effort = optional_string(body, "reasoningEffort");
+    input.compaction_reasoning_effort =
+        optional_string(body, "compactionReasoningEffort");
     const auto session = core.sessions().create(input);
     send_json(response, 201, success_json(koda::session_json(session)));
   });
@@ -121,6 +123,17 @@ void register_session_routes(httplib::Server& server, koda::Core& core) {
         input.reasoning_effort = body["reasoningEffort"].get<std::string>();
       } else {
         throw koda::ValidationError("reasoningEffort 必须是字符串或 null");
+      }
+    }
+    if (body.contains("compactionReasoningEffort")) {
+      if (body["compactionReasoningEffort"].is_null()) {
+        input.clear_compaction_reasoning_effort = true;
+      } else if (body["compactionReasoningEffort"].is_string()) {
+        input.compaction_reasoning_effort =
+            body["compactionReasoningEffort"].get<std::string>();
+      } else {
+        throw koda::ValidationError(
+            "compactionReasoningEffort 必须是字符串或 null");
       }
     }
     const auto session = core.sessions().configure(session_id, input);

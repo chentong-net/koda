@@ -107,6 +107,13 @@ Session SessionManager::create(const SessionCreateInput& input) {
   if (input.reasoning_effort && !reasoning_supported(model, *input.reasoning_effort)) {
     throw ValidationError("当前模型配置不支持所选思考强度");
   }
+  auto compaction_effort = input.compaction_reasoning_effort;
+  if (compaction_effort && *compaction_effort == kDefaultCompactionReasoningEffort) {
+    compaction_effort.reset();
+  }
+  if (compaction_effort && !reasoning_supported(model, *compaction_effort)) {
+    throw ValidationError("当前模型配置不支持所选压缩思考强度");
+  }
   const auto& agent = default_agent();
   const auto timestamp = now_ms();
   Session session{
@@ -117,6 +124,7 @@ Session SessionManager::create(const SessionCreateInput& input) {
       model.id,
       prompt_profile_id,
       input.reasoning_effort,
+      compaction_effort,
       model.model,
       timestamp,
       timestamp,
@@ -237,6 +245,25 @@ Session SessionManager::configure(
   }
   if (model.supported_reasoning_efforts.empty()) effort.reset();
 
+  std::optional<std::string> compaction_effort =
+      current.compaction_reasoning_effort;
+  if (input.clear_compaction_reasoning_effort ||
+      (input.compaction_reasoning_effort &&
+       *input.compaction_reasoning_effort == kDefaultCompactionReasoningEffort)) {
+    compaction_effort.reset();
+  } else if (input.compaction_reasoning_effort) {
+    compaction_effort = input.compaction_reasoning_effort;
+  }
+  if (compaction_effort && !reasoning_supported(model, *compaction_effort)) {
+    if (input.model_config_id && !input.compaction_reasoning_effort &&
+        !input.clear_compaction_reasoning_effort) {
+      compaction_effort.reset();
+    } else {
+      throw ValidationError("当前模型配置不支持所选压缩思考强度");
+    }
+  }
+  if (model.supported_reasoning_efforts.empty()) compaction_effort.reset();
+
   handle->append({
       {"type", "session.updated"},
       {"timestamp", now_ms()},
@@ -244,6 +271,8 @@ Session SessionManager::configure(
       {"modelConfigID", model_id},
       {"promptProfileID", prompt_id},
       {"reasoningEffort", effort ? Json(*effort) : Json(nullptr)},
+      {"compactionReasoningEffort",
+       compaction_effort ? Json(*compaction_effort) : Json(nullptr)},
   });
   return handle->snapshot().session;
 }
@@ -388,13 +417,16 @@ void SessionManager::recover_interrupted_run(
 }
 
 void SessionManager::validate_configuration(const Session& session) const {
-  (void)model_configs_.require(session.model_config_id);
+  const auto model = model_configs_.require(session.model_config_id);
   (void)prompt_profiles_.require(session.prompt_profile_id);
   if (session.reasoning_effort) {
-    const auto model = model_configs_.require(session.model_config_id);
     if (!reasoning_supported(model, *session.reasoning_effort)) {
       throw ValidationError("当前会话使用的思考强度不受模型配置支持");
     }
+  }
+  if (session.compaction_reasoning_effort &&
+      !reasoning_supported(model, *session.compaction_reasoning_effort)) {
+    throw ValidationError("当前会话使用的压缩思考强度不受模型配置支持");
   }
 }
 
