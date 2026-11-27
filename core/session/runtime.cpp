@@ -82,10 +82,16 @@ std::optional<Session> SessionManager::get(const std::string& id) const {
 }
 
 Session SessionManager::create(const SessionCreateInput& input) {
-  const auto directory = fs::absolute(expand_home(input.directory)).lexically_normal();
+  const auto requested = trim(input.directory);
+  const auto expanded = requested.empty() ? store_.paths().home : expand_home(requested);
+  const auto directory = fs::absolute(expanded).lexically_normal();
   std::error_code error;
-  fs::create_directories(directory, error);
-  if (error) throw ValidationError("无法创建工作目录：" + error.message());
+  if (requested.empty()) {
+    fs::create_directories(directory, error);
+    if (error) throw ValidationError("无法创建默认工作目录：" + error.message());
+  } else if (!fs::is_directory(directory, error) || error) {
+    throw ValidationError("工作目录不存在或不是目录");
+  }
   ensure_directory(directory, 0700);
 
   ModelConfig model = input.model_config_id ? model_configs_.require(*input.model_config_id)

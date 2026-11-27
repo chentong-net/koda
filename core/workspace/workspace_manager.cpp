@@ -48,7 +48,10 @@ std::vector<Workspace> WorkspaceManager::list() const {
 
 Workspace WorkspaceManager::add(const std::string& directory) {
   std::lock_guard<std::mutex> lock(mutex_);
-  const auto resolved = fs::absolute(expand_home(directory)).lexically_normal();
+  if (trim(directory).empty()) {
+    throw ValidationError("工作区目录不能为空");
+  }
+  const auto resolved = fs::absolute(expand_home(trim(directory))).lexically_normal();
   std::error_code error;
   if (!fs::is_directory(resolved, error) || error) {
     throw ValidationError("工作区目录不存在或不是目录");
