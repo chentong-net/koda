@@ -62,6 +62,10 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
     const auto state = handle_->snapshot();
     const auto history = select_history_messages(state, input.baseline_seq);
     const auto budget = calculate_compaction_budget(input.runtime.model);
+    const auto compaction_reasoning_effort =
+        state.session.compaction_reasoning_effort;
+    const auto effective_reasoning_effort = compaction_reasoning_effort.value_or(
+        std::string(kDefaultCompactionReasoningEffort));
     const auto before_messages = build_llm_messages(state, input.baseline_seq);
     const auto before_tokens = static_cast<std::int64_t>(
         estimate_request_tokens(input.system, before_messages, input.tools));
@@ -86,6 +90,7 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
         {"reason", input.reason},
         {"beforeTokens", before_tokens},
         {"promptProfileID", input.runtime.prompt_profile.id},
+        {"reasoningEffort", effective_reasoning_effort},
     });
 
     std::string previous_summary;
@@ -120,6 +125,7 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
         {"reason", input.reason},
         {"model", input.runtime.model.model},
         {"promptProfileID", input.runtime.prompt_profile.id},
+        {"reasoningEffort", effective_reasoning_effort},
         {"beforeTokens", before_tokens},
         {"budget", {
              {"contextWindow", budget.context_window},
@@ -139,6 +145,10 @@ CompactionResult Compaction::compact(const CompactionInput& input) {
     request.system = {system_prompt};
     request.messages = Json::array({{{"role", "user"}, {"content", Json::array({{{"type", "text"}, {"text", prompt}}})}}});
     request.max_output_tokens = budget.summary_output_tokens;
+    if (compaction_reasoning_effort &&
+        *compaction_reasoning_effort != kDefaultCompactionReasoningEffort) {
+      request.reasoning_effort = compaction_reasoning_effort;
+    }
     request.session_id = state.session.id;
     request.cancellation = input.cancellation;
     std::string summary;
@@ -349,6 +359,7 @@ void Compaction::write_backup(
     Json summary_request = {
         {"system", render_system_prompt(input.runtime.prompt_profile)},
         {"budget", metadata["budget"]},
+        {"reasoningEffort", metadata["reasoningEffort"]},
     };
     write_text_atomic(directory / "summary-request.json", summary_request.dump(2) + "\n", 0600);
   } catch (const std::exception& error) {
