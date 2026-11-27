@@ -1,4 +1,5 @@
 #include "app.h"
+#include "config/instance_lock.h"
 #include "config/server_config.h"
 #include "core.h"
 
@@ -26,6 +27,9 @@ int main() {
     const auto config = koda_server::load_server_config(working_directory);
     auto logger = koda::create_logger("main");
 
+    const auto paths = koda::AppPaths::fixed();
+    koda::ensure_directory(paths.state, 0700);
+    koda_server::InstanceLock instance_lock(paths.state / "server.lock");
     koda::Core core;
     core.initialize();
     koda_server::KodaServer server(core, config);

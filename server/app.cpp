@@ -19,6 +19,9 @@ KodaServer::KodaServer(koda::Core& core, ServerConfig config)
 }
 
 void KodaServer::configure_http() {
+  server_.set_socket_options([](socket_t socket) {
+    httplib::set_socket_opt(socket, SOL_SOCKET, SO_REUSEADDR, 1);
+  });
   server_.set_payload_max_length(64 * 1024 * 1024);
   server_.set_keep_alive_max_count(100);
   server_.set_keep_alive_timeout(30);
