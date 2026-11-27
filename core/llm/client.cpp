@@ -15,7 +15,11 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <exception>
+#include <mutex>
+#include <thread>
 
 namespace koda {
 namespace {
@@ -25,6 +29,61 @@ auto logger = create_logger("llm");
 std::string transport_error(httplib::Error error) {
   return std::string("模型服务连接失败：") + httplib::to_string(error);
 }
+
+class RequestCancellation {
+ public:
+  RequestCancellation(
+      httplib::Client& client,
+      std::shared_ptr<std::atomic<bool>> cancelled)
+      : client_(client), cancelled_(std::move(cancelled)) {
+    if (!cancelled_) return;
+    worker_ = std::thread([this] { wait_and_stop(); });
+  }
+
+  ~RequestCancellation() {
+    stop();
+  }
+
+  RequestCancellation(const RequestCancellation&) = delete;
+  RequestCancellation& operator=(const RequestCancellation&) = delete;
+
+  void stop() {
+    if (!worker_.joinable()) return;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stopping_ = true;
+    }
+    condition_.notify_all();
+    worker_.join();
+  }
+
+ private:
+  void wait_and_stop() {
+    std::unique_lock<std::mutex> lock(mutex_);
+    bool interruption_logged = false;
+    while (!stopping_) {
+      if (cancelled_->load(std::memory_order_acquire)) {
+        lock.unlock();
+        if (!interruption_logged) {
+          logger.debug("正在中断模型请求");
+          interruption_logged = true;
+        }
+        client_.stop();
+        lock.lock();
+      }
+      condition_.wait_for(lock, std::chrono::milliseconds(25), [this] {
+        return stopping_;
+      });
+    }
+  }
+
+  httplib::Client& client_;
+  std::shared_ptr<std::atomic<bool>> cancelled_;
+  std::mutex mutex_;
+  std::condition_variable condition_;
+  bool stopping_ = false;
+  std::thread worker_;
+};
 
 }  // namespace
 
@@ -49,6 +108,7 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
   client.set_keep_alive(false);
   client.enable_server_certificate_verification(true);
   client.set_default_headers({{"User-Agent", "Koda/0.1"}});
+  RequestCancellation request_cancellation(client, request.cancellation);
 
   httplib::Headers headers = {
       {"Accept", "text/event-stream"},
@@ -109,6 +169,7 @@ void LLMClient::stream(const LLMRequest& request, const LLMEventHandler& handler
         }
         return true;
       });
+  request_cancellation.stop();
 
   if (stream_error) std::rethrow_exception(stream_error);
   if (request.cancellation && request.cancellation->load(std::memory_order_acquire)) {
