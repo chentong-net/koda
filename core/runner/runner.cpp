@@ -433,6 +433,7 @@ Runner::TurnResult Runner::stream_turn(
   std::optional<std::pair<std::string, std::string>> current_part;
   std::vector<ToolCallRecord> calls;
   std::string finish_reason;
+  std::string text_output;
   Usage usage;
   bool produced = false;
 
@@ -464,6 +465,7 @@ Runner::TurnResult Runner::stream_turn(
       if (event.type == "text.delta" || event.type == "reasoning.delta") {
         produced = true;
         const auto kind = event.type == "text.delta" ? "text" : "reasoning";
+        if (event.type == "text.delta") text_output += event.text;
         if (!current_part || current_part->first != kind) {
           flush_part();
           current_part = std::make_pair(kind, std::string());
@@ -646,10 +648,7 @@ Runner::TurnResult Runner::stream_turn(
           (*task)["toolCalls"] = tool_calls;
           (*task)["repeatedToolCalls"] = repeated;
           (*task)["todoRevision"] = todo_revision;
-          if (todo_changed) {
-            (*task)["lastTodoUpdateToolCall"] = tool_calls;
-            task->erase("todoReminderRevision");
-          }
+          if (todo_changed) (*task)["lastTodoUpdateToolCall"] = tool_calls;
           (*task)["lastToolSignature"] = signature;
           (*task)["lastObservation"] = observation;
           (*task)["updatedAt"] = now_ms();
@@ -693,12 +692,13 @@ Runner::TurnResult Runner::stream_turn(
     calls.clear();
   }
 
-  const auto finish = declined ? "declined" : cancelled->load() ? "interrupted" : finish_reason;
+  auto finish = declined ? "declined" : cancelled->load() ? "interrupted" : finish_reason;
+  if (finish.empty()) finish = "stop";
   handle->append({
       {"type", "message.ended"},
       {"timestamp", now_ms()},
       {"messageID", message_id},
-      {"finish", finish.empty() ? "stop" : finish},
+      {"finish", finish},
       {"usage", usage_json(usage)},
   });
   if (usage.input || usage.output || usage.cache_read) {
@@ -709,28 +709,27 @@ Runner::TurnResult Runner::stream_turn(
   const bool phase_stops =
       state.task && (json_string(*state.task, "phase") == "clarify" ||
                      json_string(*state.task, "phase") == "blocked");
-  const bool todo_reminder =
-      state.task && !final_turn && !declined &&
-      state.session.todos.size() > 1 &&
-      std::count_if(state.session.todos.begin(), state.session.todos.end(), [](const Todo& todo) {
-        return todo.status != "completed";
-      }) > 0 &&
-      state.task->value("toolCalls", 0) -
-              state.task->value("lastTodoUpdateToolCall", 0) >=
-          2;
-  if (todo_reminder && state.task) {
-    auto reminder = *state.task;
-    reminder["todoReminderRevision"] = reminder.value("todoRevision", 0);
-    reminder["updatedAt"] = now_ms();
-    handle->append({
-        {"type", "task.updated"},
-        {"timestamp", now_ms()},
-        {"task", reminder},
-    });
+  const bool normal_completion =
+      finish == "stop" && calls.empty() && !trim(text_output).empty() && !declined &&
+      !cancelled->load(std::memory_order_acquire) && !final_turn && !phase_stops;
+  if (normal_completion && !state.session.todos.empty()) {
+    Json todos = Json::array();
+    bool changed = false;
+    for (const auto& todo : state.session.todos) {
+      changed = changed || todo.status != "completed";
+      todos.push_back({{"content", todo.content}, {"status", "completed"}});
+    }
+    if (changed) {
+      handle->append({
+          {"type", "session.todos"},
+          {"timestamp", now_ms()},
+          {"reason", "run.completed"},
+          {"todos", std::move(todos)},
+      });
+    }
   }
   const bool needs_continuation =
-      !declined && !cancelled->load() && !final_turn && (!calls.empty() || todo_reminder) &&
-      !phase_stops;
+      !declined && !cancelled->load() && !final_turn && !calls.empty() && !phase_stops;
   logger.info("模型回合结束", {
       {"sessionID", handle->id()},
       {"messageID", message_id},
