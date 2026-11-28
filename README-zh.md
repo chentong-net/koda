@@ -1,0 +1,76 @@
+# Koda
+
+[English](README.md) | 简体中文
+
+> ❗ **安全警告：本项目不提供认证机制，禁止暴露到公网，仅限本地使用。仅供学习研究，未经安全审计，不保证生产环境可用。**
+
+## 简介
+
+Koda 是一个本地优先的编码 Agent 运行时，提供持久化会话、工具调用和流式事件服务。
+
+当前主分支包含 Koda Core 与 Koda Server。Core 负责 Agent 会话、模型调用和工具执行，Server 通过 HTTP 与 SSE 向外部客户端提供服务；本项目不包含客户端 UI。
+
+## 核心功能
+
+- 工作区与会话管理，会话内容持久化保存
+- 支持 OpenAI 兼容模型配置与连接测试
+- 通过 SSE 流式返回 Agent 文本、推理和工具调用事件
+- 文件读取、搜索、编辑、命令执行与联网工具
+- 工具权限审批和运行中的用户提问
+- 任务、待办、上下文压缩与断线续传
+
+## 快速开始
+
+### 环境要求
+
+- CMake 3.20 或更高版本
+- C++17
+
+依赖库随项目提供，其中 OpenSSL 通过 Git submodule 引入。
+
+如果尚未初始化 submodule，请先执行：
+
+```bash
+git submodule update --init --recursive
+```
+
+### 构建
+
+在项目根目录执行：
+
+```bash
+cmake -S . -B build
+cmake --build build --parallel
+```
+
+### 启动
+
+从项目根目录启动 Server：
+
+```bash
+./build/server/koda_server
+```
+
+Server 默认监听端口 `8080`。首次启动会在当前工作目录生成 `koda_server_config.toml`。
+
+运行数据默认保存在：
+
+```text
+$HOME/koda/.koda
+```
+
+### 配置
+
+编辑当前工作目录下的 `koda_server_config.toml`：
+
+```toml
+[server]
+host = "127.0.0.1"
+port = 8080
+cors_origin = "*"
+log_level = "info"
+```
+
+## API 文档
+
+[完整 API 文档](doc/api-docs.md)

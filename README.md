@@ -1,0 +1,76 @@
+# Koda
+
+English | [简体中文](README-zh.md)
+
+> ❗ **Security warning: This project does not provide an authentication mechanism. Do not expose it to the public internet; use it locally only. It is intended solely for learning and research. It has not been security-audited and is not guaranteed to be suitable for production use.**
+
+## Introduction
+
+Koda is a local-first coding agent runtime that provides persistent sessions, tool execution, and streaming event services.
+
+The current main branch contains Koda Core and Koda Server. Core handles agent sessions, model calls, and tool execution. Server exposes its services to external clients through HTTP and SSE. This project does not include a client UI.
+
+## Core Features
+
+- Workspace and session management with persistent session data
+- OpenAI-compatible model configuration and connection testing
+- Streaming agent text, reasoning, and tool-call events over SSE
+- File reading, search, editing, command execution, and web tools
+- Tool permission approval and in-run user questions
+- Tasks, todos, context compaction, and resumable event streams
+
+## Quick Start
+
+### Requirements
+
+- CMake 3.20 or later
+- C++17
+
+Dependencies are bundled with the project, with OpenSSL provided as a Git submodule.
+
+If the submodule has not been initialized, run:
+
+```bash
+git submodule update --init --recursive
+```
+
+### Build
+
+From the project root:
+
+```bash
+cmake -S . -B build
+cmake --build build --parallel
+```
+
+### Run
+
+Start Server from the project root:
+
+```bash
+./build/server/koda_server
+```
+
+Server listens on port `8080` by default. On first startup, it creates `koda_server_config.toml` in the current working directory.
+
+Runtime data is stored by default in:
+
+```text
+$HOME/koda/.koda
+```
+
+### Configuration
+
+Edit `koda_server_config.toml` in the current working directory:
+
+```toml
+[server]
+host = "127.0.0.1"
+port = 8080
+cors_origin = "*"
+log_level = "info"
+```
+
+## API Documentation
+
+[Complete API documentation](doc/api-docs.md)
