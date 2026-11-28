@@ -8,12 +8,41 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../core" "${CMAKE_BINARY_DIR}/koda_core")
 endif()
 
+set(KODA_SERVER_ARTIFACT "EXECUTABLE" CACHE STRING
+  "Koda Server artifact type: EXECUTABLE, STATIC, or SHARED"
+)
+set_property(CACHE KODA_SERVER_ARTIFACT PROPERTY STRINGS
+  EXECUTABLE STATIC SHARED
+)
+string(TOUPPER "${KODA_SERVER_ARTIFACT}" KODA_SERVER_ARTIFACT)
+if(NOT KODA_SERVER_ARTIFACT MATCHES "^(EXECUTABLE|STATIC|SHARED)$")
+  message(FATAL_ERROR
+    "KODA_SERVER_ARTIFACT must be EXECUTABLE, STATIC, or SHARED"
+  )
+endif()
+
 file(GLOB_RECURSE KODA_SERVER_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_LIST_DIR}/*.cpp"
 )
 
-add_executable(koda_server ${KODA_SERVER_SOURCES})
-target_include_directories(koda_server PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+if(KODA_SERVER_ARTIFACT STREQUAL "EXECUTABLE")
+  add_executable(koda_server ${KODA_SERVER_SOURCES})
+elseif(KODA_SERVER_ARTIFACT STREQUAL "STATIC")
+  list(REMOVE_ITEM KODA_SERVER_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
+  )
+  add_library(koda_server STATIC ${KODA_SERVER_SOURCES})
+elseif(KODA_SERVER_ARTIFACT STREQUAL "SHARED")
+  list(REMOVE_ITEM KODA_SERVER_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
+  )
+  add_library(koda_server SHARED ${KODA_SERVER_SOURCES})
+  set_target_properties(koda_server PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+  )
+endif()
+
+target_include_directories(koda_server PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
 target_link_libraries(koda_server PRIVATE koda_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
