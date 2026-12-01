@@ -1,7 +1,7 @@
 #include "web_tools.h"
 
-#include "../../../core/common/errors.h"
-#include "../../../core/common/log.h"
+#include "common/errors.h"
+#include "common/log.h"
 
 #include <netdb.h>
 #include <sys/socket.h>

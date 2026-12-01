@@ -1,6 +1,6 @@
 #include "bash.h"
 
-#include "../../core/common/errors.h"
+#include "common/errors.h"
 
 #include <fcntl.h>
 #include <poll.h>

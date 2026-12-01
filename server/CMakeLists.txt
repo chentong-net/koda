@@ -53,7 +53,7 @@ elseif(KODA_SERVER_ARTIFACT STREQUAL "SHARED")
 endif()
 
 target_include_directories(koda_server PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
-target_link_libraries(koda_server PRIVATE koda_core)
+target_link_libraries(koda_server PUBLIC koda_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(koda_server PRIVATE

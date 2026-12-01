@@ -1,6 +1,6 @@
 #include "builtin.h"
 
-#include "../app.h"
+#include "app.h"
 #include "bash.h"
 #include "edit.h"
 #include "glob.h"

@@ -1,6 +1,6 @@
 #include "question_tool.h"
 
-#include "../../core/common/errors.h"
+#include "common/errors.h"
 
 namespace koda {
 

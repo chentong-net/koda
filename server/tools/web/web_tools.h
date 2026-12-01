@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../../../core/config/model_config.h"
-#include "../../../core/tools/tool.h"
+#include "config/model_config.h"
+#include "tools/tool.h"
 
 namespace koda {
 
