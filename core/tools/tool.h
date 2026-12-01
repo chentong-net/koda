@@ -5,6 +5,9 @@
 
 #include <atomic>
 #include <functional>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace koda {
 
@@ -39,17 +42,60 @@ inline ToolResult text_result(Json output, std::string text) {
   return result;
 }
 
-struct ToolSpec {
-  std::string name;
-  std::string description;
-  Json parameters = Json::object();
-  std::string permission;
-  std::string effect = "state";
-  std::function<std::vector<std::string>(const Json&)> resources;
-  std::function<std::vector<std::string>(const Json&)> save_patterns;
-  std::function<ToolResult(const Json&, const ToolContext&)> execute;
+class Tool {
+ public:
+  virtual ~Tool() = default;
+
+  virtual const std::string& name() const noexcept = 0;
+  virtual const std::string& description() const noexcept = 0;
+  virtual const Json& parameters() const noexcept = 0;
+  virtual const std::string& permission() const noexcept = 0;
+  virtual const std::string& effect() const noexcept = 0;
+  virtual std::vector<std::string> resources(const Json& input) const = 0;
+  virtual std::vector<std::string> save_patterns(const Json& input) const = 0;
+  virtual ToolResult execute(
+      const Json& input,
+      const ToolContext& context) const = 0;
 };
 
-Json tool_definition(const ToolSpec& tool);
+class FunctionTool final : public Tool {
+ public:
+  using ResourceResolver =
+      std::function<std::vector<std::string>(const Json&)>;
+  using Executor = std::function<ToolResult(const Json&, const ToolContext&)>;
+
+  FunctionTool(
+      std::string name,
+      std::string description,
+      Json parameters,
+      std::string permission,
+      std::string effect,
+      ResourceResolver resources,
+      ResourceResolver save_patterns,
+      Executor execute);
+
+  const std::string& name() const noexcept override;
+  const std::string& description() const noexcept override;
+  const Json& parameters() const noexcept override;
+  const std::string& permission() const noexcept override;
+  const std::string& effect() const noexcept override;
+  std::vector<std::string> resources(const Json& input) const override;
+  std::vector<std::string> save_patterns(const Json& input) const override;
+  ToolResult execute(
+      const Json& input,
+      const ToolContext& context) const override;
+
+ private:
+  std::string name_;
+  std::string description_;
+  Json parameters_;
+  std::string permission_;
+  std::string effect_;
+  ResourceResolver resources_;
+  ResourceResolver save_patterns_;
+  Executor execute_;
+};
+
+Json tool_definition(const Tool& tool);
 
 }  // namespace koda

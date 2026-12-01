@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec glob_tool();
+std::unique_ptr<Tool> glob_tool();
 
 }  // namespace koda

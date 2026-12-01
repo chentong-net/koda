@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec read_tool();
+std::unique_ptr<Tool> read_tool();
 
 }  // namespace koda

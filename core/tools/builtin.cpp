@@ -11,11 +11,17 @@
 
 namespace koda {
 
-std::vector<ToolSpec> create_file_tools() {
-  return {read_tool(), glob_tool(), grep_tool(), edit_tool(), write_tool()};
+std::vector<std::unique_ptr<Tool>> create_file_tools() {
+  std::vector<std::unique_ptr<Tool>> tools;
+  tools.push_back(read_tool());
+  tools.push_back(glob_tool());
+  tools.push_back(grep_tool());
+  tools.push_back(edit_tool());
+  tools.push_back(write_tool());
+  return tools;
 }
 
-std::vector<ToolSpec> create_builtin_tools() {
+std::vector<std::unique_ptr<Tool>> create_builtin_tools() {
   auto tools = create_file_tools();
   tools.push_back(bash_tool());
   tools.push_back(question_tool());

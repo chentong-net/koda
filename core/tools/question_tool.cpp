@@ -4,7 +4,7 @@
 
 namespace koda {
 
-ToolSpec question_tool() {
+std::unique_ptr<Tool> question_tool() {
   const Json parameters = Json::parse(R"({
     "type":"object",
     "properties":{
@@ -39,7 +39,7 @@ ToolSpec question_tool() {
     "required":["questions"],
     "additionalProperties":false
   })");
-  return {
+  return std::make_unique<FunctionTool>(
       "question",
       "在执行过程中向用户提问，用于确认歧义、取舍或必要约束。可一次提出多个问题。",
       parameters,
@@ -98,8 +98,8 @@ ToolSpec question_tool() {
             {},
             {{"effect", "state"}},
         };
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

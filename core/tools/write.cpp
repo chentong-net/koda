@@ -7,11 +7,11 @@
 
 namespace koda {
 
-ToolSpec write_tool() {
-  return {
+std::unique_ptr<Tool> write_tool() {
+  return std::make_unique<FunctionTool>(
       "write",
       "创建文件或整体覆盖已有文件。只做局部修改时应使用 edit。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -55,8 +55,8 @@ ToolSpec write_tool() {
             {},
             {{"effect", "mutation"}, {"changedPaths", {target.display}}},
         };
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

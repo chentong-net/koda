@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec grep_tool();
+std::unique_ptr<Tool> grep_tool();
 
 }  // namespace koda

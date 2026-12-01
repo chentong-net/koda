@@ -62,11 +62,11 @@ void read_available(
 
 }  // namespace
 
-ToolSpec bash_tool() {
-  return {
+std::unique_ptr<Tool> bash_tool() {
+  return std::make_unique<FunctionTool>(
       "bash",
       "在会话工作目录下执行 POSIX shell 命令，返回退出码、标准输出和标准错误。默认超时 120 秒，最长 600 秒。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -227,8 +227,8 @@ ToolSpec bash_tool() {
             failed ? (timed_out ? "命令超时" : "命令退出码非零") : "",
             metadata,
         };
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec write_tool();
+std::unique_ptr<Tool> write_tool();
 
 }  // namespace koda

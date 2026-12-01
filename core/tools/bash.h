@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec bash_tool();
+std::unique_ptr<Tool> bash_tool();
 
 }  // namespace koda

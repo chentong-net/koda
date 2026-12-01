@@ -61,11 +61,11 @@ Json scan_file(
 
 }  // namespace
 
-ToolSpec grep_tool() {
-  return {
+std::unique_ptr<Tool> grep_tool() {
+  return std::make_unique<FunctionTool>(
       "grep",
       "按正则表达式检索文件内容，返回文件、行号和匹配行，最多 200 处。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -171,8 +171,8 @@ ToolSpec grep_tool() {
                 {"truncated", truncated},
             },
             trim(text));
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

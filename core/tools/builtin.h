@@ -4,6 +4,6 @@
 
 namespace koda {
 
-std::vector<ToolSpec> create_file_tools();
+std::vector<std::unique_ptr<Tool>> create_file_tools();
 
 }  // namespace koda

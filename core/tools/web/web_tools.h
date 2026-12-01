@@ -5,6 +5,7 @@
 
 namespace koda {
 
-std::vector<ToolSpec> create_web_tools(const ModelConfig& config);
+std::vector<std::unique_ptr<Tool>> create_web_tools(
+    const ModelConfig& config);
 
 }  // namespace koda

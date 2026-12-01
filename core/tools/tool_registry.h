@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 
 namespace koda {
 
@@ -28,7 +29,7 @@ struct ToolSettlement {
 class ToolRegistry {
  public:
   ToolRegistry(
-      std::vector<ToolSpec> tools,
+      std::vector<std::unique_ptr<Tool>> tools,
       std::function<std::string(std::string_view)> save_output);
 
   Json definitions() const;
@@ -37,10 +38,10 @@ class ToolRegistry {
   ToolRegistry with_web_config(const ModelConfig& config) const;
 
  private:
-  std::map<std::string, ToolSpec> tools_;
+  std::map<std::string, std::shared_ptr<const Tool>> tools_;
   std::function<std::string(std::string_view)> save_output_;
 };
 
-std::vector<ToolSpec> create_builtin_tools();
+std::vector<std::unique_ptr<Tool>> create_builtin_tools();
 
 }  // namespace koda

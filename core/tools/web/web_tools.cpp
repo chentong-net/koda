@@ -328,12 +328,13 @@ std::string render_search(const Json& response) {
 
 }  // namespace
 
-std::vector<ToolSpec> create_web_tools(const ModelConfig& config) {
-  std::vector<ToolSpec> tools;
+std::vector<std::unique_ptr<Tool>> create_web_tools(
+    const ModelConfig& config) {
+  std::vector<std::unique_ptr<Tool>> tools;
   if (config.web_search.provider && !config.web_search.api_key.empty()) {
     const auto provider = *config.web_search.provider;
     const auto api_key = config.web_search.api_key;
-    tools.push_back({
+    tools.push_back(std::make_unique<FunctionTool>(
         "websearch",
         "使用已配置的搜索服务检索当前网页信息，返回标题、URL 和摘要。",
         Json::parse(R"({
@@ -368,14 +369,14 @@ std::vector<ToolSpec> create_web_tools(const ModelConfig& config) {
               {},
               {{"effect", "read"}},
           };
-        },
-    });
+        }
+    ));
   }
 
   if (config.web_fetch.provider && !config.web_fetch.api_key.empty()) {
     const auto provider = *config.web_fetch.provider;
     const auto api_key = config.web_fetch.api_key;
-    tools.push_back({
+    tools.push_back(std::make_unique<FunctionTool>(
         "webfetch",
         "读取一个公开 HTTP/HTTPS 网页并返回适合模型阅读的 Markdown 正文。",
         Json::parse(R"({
@@ -418,8 +419,8 @@ std::vector<ToolSpec> create_web_tools(const ModelConfig& config) {
               {},
               {{"effect", "read"}},
           };
-        },
-    });
+        }
+    ));
   }
   return tools;
 }

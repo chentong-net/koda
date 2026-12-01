@@ -142,11 +142,11 @@ ToolResult read_text(const ResolvedPath& target, const Json& input) {
 
 }  // namespace
 
-ToolSpec read_tool() {
-  return {
+std::unique_ptr<Tool> read_tool() {
+  return std::make_unique<FunctionTool>(
       "read",
       "读取文件内容或列出目录。返回文本行号；图片以内容块返回。单次最多读取 2000 行。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -182,8 +182,8 @@ ToolSpec read_tool() {
           return read_image(target, *mime, size);
         }
         return read_text(target, input);
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

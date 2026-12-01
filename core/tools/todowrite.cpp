@@ -4,7 +4,7 @@
 
 namespace koda {
 
-ToolSpec todo_write_tool() {
+std::unique_ptr<Tool> todo_write_tool() {
   const Json parameters = Json::parse(R"({
     "type":"object",
     "properties":{
@@ -24,7 +24,7 @@ ToolSpec todo_write_tool() {
     "required":["todos"],
     "additionalProperties":false
   })");
-  return {
+  return std::make_unique<FunctionTool>(
       "todowrite",
       "维护当前会话任务清单。每次调用都提交完整清单；同一时刻只应有一项处于 in_progress。",
       parameters,
@@ -70,8 +70,8 @@ ToolSpec todo_write_tool() {
             {},
             {{"effect", "state"}},
         };
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

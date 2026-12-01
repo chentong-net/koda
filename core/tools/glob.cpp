@@ -20,11 +20,11 @@ bool ignored_directory(const std::string& name) {
 
 }  // namespace
 
-ToolSpec glob_tool() {
-  return {
+std::unique_ptr<Tool> glob_tool() {
+  return std::make_unique<FunctionTool>(
       "glob",
       "按文件名模式查找文件，返回相对工作目录的路径，最多 200 条。默认跳过依赖和构建目录。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -92,8 +92,8 @@ ToolSpec glob_tool() {
         return text_result(
             {{"pattern", pattern}, {"matches", matches}, {"total", total}},
             trim(text));
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

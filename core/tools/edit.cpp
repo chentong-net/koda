@@ -40,11 +40,11 @@ Json summarize_change(const std::string& before, const std::string& after) {
 
 }  // namespace
 
-ToolSpec edit_tool() {
-  return {
+std::unique_ptr<Tool> edit_tool() {
+  return std::make_unique<FunctionTool>(
       "edit",
       "在文件中精确替换字符串。默认要求原文只出现一次；使用 replaceAll 可替换全部出现位置。",
-      {
+      Json{
           {"type", "object"},
           {"properties",
            {
@@ -112,8 +112,8 @@ ToolSpec edit_tool() {
             {},
             {{"effect", "mutation"}, {"changedPaths", {target.display}}},
         };
-      },
-  };
+      }
+  );
 }
 
 }  // namespace koda

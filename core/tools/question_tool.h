@@ -4,6 +4,6 @@
 
 namespace koda {
 
-ToolSpec question_tool();
+std::unique_ptr<Tool> question_tool();
 
 }  // namespace koda
