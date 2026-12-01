@@ -8,7 +8,9 @@ English | [简体中文](README-zh.md)
 
 Koda is a local-first coding agent runtime that provides persistent sessions, tool execution, and streaming event services.
 
-The current main branch contains Koda Core and Koda Server. Core handles agent sessions, model calls, and tool execution. Server exposes its services to external clients through HTTP and SSE. This project does not include a client UI.
+The current main branch contains Koda Core, Koda Tools, and Koda Server. Core handles agent sessions, model calls, and tool execution, Tools provides optional prebuilt tool implementations, and Server exposes its services to external clients through HTTP and SSE. This project does not include a client UI.
+
+When Server is built as an executable, it links both Core and Tools. Static and shared Server libraries do not bundle Tools; their callers can choose prebuilt tools or provide their own implementations.
 
 ## Core Features
 

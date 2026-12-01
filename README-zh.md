@@ -8,7 +8,9 @@
 
 Koda 是一个本地优先的编码 Agent 运行时，提供持久化会话、工具调用和流式事件服务。
 
-当前主分支包含 Koda Core 与 Koda Server。Core 负责 Agent 会话、模型调用和工具执行，Server 通过 HTTP 与 SSE 向外部客户端提供服务；本项目不包含客户端 UI。
+当前主分支包含 Koda Core、Koda Tools 与 Koda Server。Core 负责 Agent 会话、模型调用和工具执行，Tools 提供可选的预制工具实现，Server 通过 HTTP 与 SSE 向外部客户端提供服务；本项目不包含客户端 UI。
+
+Server 构建为可执行文件时会同时链接 Core 与 Tools；构建为静态库或动态库时不会捆绑 Tools，调用方可以选择预制工具实现或提供自己的工具实现。
 
 ## 核心功能
 
