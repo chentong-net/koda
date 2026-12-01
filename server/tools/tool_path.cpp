@@ -1,6 +1,6 @@
 #include "tool_path.h"
 
-#include "../common/errors.h"
+#include "../../core/common/errors.h"
 
 namespace koda {
 

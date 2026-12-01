@@ -28,20 +28,21 @@ struct ToolSettlement {
 
 class ToolRegistry {
  public:
+  using SaveOutput = std::function<std::string(std::string_view)>;
+
+  explicit ToolRegistry(SaveOutput save_output);
   ToolRegistry(
       std::vector<std::unique_ptr<Tool>> tools,
-      std::function<std::string(std::string_view)> save_output);
+      SaveOutput save_output);
 
-  Json definitions() const;
+  void add_tool(std::unique_ptr<Tool> tool);
+  Json definitions(const ModelConfig& config) const;
   bool has(const std::string& name) const;
   ToolSettlement settle(const ToolCall& call, const ToolContext& context) const;
-  ToolRegistry with_web_config(const ModelConfig& config) const;
 
  private:
   std::map<std::string, std::shared_ptr<const Tool>> tools_;
-  std::function<std::string(std::string_view)> save_output_;
+  SaveOutput save_output_;
 };
-
-std::vector<std::unique_ptr<Tool>> create_builtin_tools();
 
 }  // namespace koda

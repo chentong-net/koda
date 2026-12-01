@@ -1,7 +1,11 @@
 #pragma once
 
+#include <functional>
+
 namespace koda_server {
 
-int start();
+class KodaServer;
+
+int start(const std::function<void(KodaServer&)>& configure = {});
 
 }  // namespace koda_server

@@ -11,10 +11,13 @@
 
 namespace koda {
 
+struct ModelConfig;
+
 struct ToolContext {
   std::string session_id;
   fs::path directory;
   fs::path protected_state_directory;
+  const ModelConfig* model_config = nullptr;
   std::string call_id;
   std::shared_ptr<std::atomic<bool>> cancellation;
   std::function<void(
@@ -51,6 +54,9 @@ class Tool {
   virtual const Json& parameters() const noexcept = 0;
   virtual const std::string& permission() const noexcept = 0;
   virtual const std::string& effect() const noexcept = 0;
+  virtual bool available(const ModelConfig&) const {
+    return true;
+  }
   virtual std::vector<std::string> resources(const Json& input) const = 0;
   virtual std::vector<std::string> save_patterns(const Json& input) const = 0;
   virtual ToolResult execute(
@@ -63,6 +69,7 @@ class FunctionTool final : public Tool {
   using ResourceResolver =
       std::function<std::vector<std::string>(const Json&)>;
   using Executor = std::function<ToolResult(const Json&, const ToolContext&)>;
+  using Availability = std::function<bool(const ModelConfig&)>;
 
   FunctionTool(
       std::string name,
@@ -72,13 +79,15 @@ class FunctionTool final : public Tool {
       std::string effect,
       ResourceResolver resources,
       ResourceResolver save_patterns,
-      Executor execute);
+      Executor execute,
+      Availability availability = {});
 
   const std::string& name() const noexcept override;
   const std::string& description() const noexcept override;
   const Json& parameters() const noexcept override;
   const std::string& permission() const noexcept override;
   const std::string& effect() const noexcept override;
+  bool available(const ModelConfig& config) const override;
   std::vector<std::string> resources(const Json& input) const override;
   std::vector<std::string> save_patterns(const Json& input) const override;
   ToolResult execute(
@@ -94,6 +103,7 @@ class FunctionTool final : public Tool {
   ResourceResolver resources_;
   ResourceResolver save_patterns_;
   Executor execute_;
+  Availability availability_;
 };
 
 Json tool_definition(const Tool& tool);

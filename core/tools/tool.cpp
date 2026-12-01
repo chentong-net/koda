@@ -13,7 +13,8 @@ FunctionTool::FunctionTool(
     std::string effect,
     ResourceResolver resources,
     ResourceResolver save_patterns,
-    Executor execute)
+    Executor execute,
+    Availability availability)
     : name_(std::move(name)),
       description_(std::move(description)),
       parameters_(std::move(parameters)),
@@ -21,7 +22,8 @@ FunctionTool::FunctionTool(
       effect_(std::move(effect)),
       resources_(std::move(resources)),
       save_patterns_(std::move(save_patterns)),
-      execute_(std::move(execute)) {}
+      execute_(std::move(execute)),
+      availability_(std::move(availability)) {}
 
 const std::string& FunctionTool::name() const noexcept {
   return name_;
@@ -41,6 +43,10 @@ const std::string& FunctionTool::permission() const noexcept {
 
 const std::string& FunctionTool::effect() const noexcept {
   return effect_;
+}
+
+bool FunctionTool::available(const ModelConfig& config) const {
+  return !availability_ || availability_(config);
 }
 
 std::vector<std::string> FunctionTool::resources(const Json& input) const {

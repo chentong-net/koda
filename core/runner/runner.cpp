@@ -308,7 +308,7 @@ Runner::TurnResult Runner::run_turn(
   SystemContextManager context;
   const auto system_context = context.ensure(handle);
   auto messages = build_llm_messages(handle->snapshot(), system_context.baseline_seq);
-  auto tools = final_turn ? Json::array() : runtime.tools.definitions();
+  auto tools = final_turn ? Json::array() : runtime.tools.definitions(runtime.model);
   std::vector<std::string> system = {runtime.prompt_profile.system_prompt, system_context.baseline};
   if (final_turn) system.push_back(kStopPrompt);
   else {
@@ -566,6 +566,7 @@ Runner::TurnResult Runner::stream_turn(
       const auto state = handle->snapshot();
       context.directory = state.session.directory;
       context.protected_state_directory = paths_.state;
+      context.model_config = &runtime.model;
       context.call_id = call.call_id;
       context.cancellation = cancelled;
       context.authorize = [&](const std::string& action,
@@ -1003,7 +1004,7 @@ Runner::TurnRuntime Runner::resolve_runtime(const Session& session) {
       model_configs_.require(session.model_config_id),
       prompt_profiles_.require(session.prompt_profile_id),
       nullptr,
-      ToolRegistry({}, [](std::string_view) { return std::string(); }),
+      ToolRegistry([](std::string_view) { return std::string(); }),
   };
   if (session.reasoning_effort &&
       std::find(runtime.model.supported_reasoning_efforts.begin(),

@@ -25,7 +25,7 @@ void request_stop(int) {
 
 }  // namespace
 
-int start() {
+int start(const std::function<void(KodaServer&)>& configure) {
   stop_requested = 0;
   try {
     const auto working_directory = std::filesystem::current_path();
@@ -38,6 +38,7 @@ int start() {
     koda::Core core;
     core.initialize();
     KodaServer server(core, config);
+    if (configure) configure(server);
     if (!server.bind()) {
       core.shutdown();
       return 1;

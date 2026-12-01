@@ -6,12 +6,15 @@
 
 #include <httplib.h>
 
+#include <memory>
+
 namespace koda_server {
 
 class KodaServer {
  public:
   KodaServer(koda::Core& core, ServerConfig config);
 
+  void config_tool(std::unique_ptr<koda::Tool> tool);
   bool bind();
   void run();
   void stop();

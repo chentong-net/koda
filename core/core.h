@@ -16,6 +16,8 @@
 
 namespace koda {
 
+class Tool;
+
 class Core {
  public:
   Core();
@@ -26,6 +28,7 @@ class Core {
 
   static std::string version();
 
+  void add_tool(std::unique_ptr<Tool> tool);
   void initialize();
   void shutdown();
 

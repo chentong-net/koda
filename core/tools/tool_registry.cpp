@@ -3,7 +3,6 @@
 #include "../common/errors.h"
 #include "../common/log.h"
 #include "output.h"
-#include "web/web_tools.h"
 
 namespace koda {
 namespace {
@@ -12,30 +11,36 @@ auto logger = create_logger("tool");
 
 }  // namespace
 
+ToolRegistry::ToolRegistry(SaveOutput save_output)
+    : save_output_(std::move(save_output)) {}
+
 ToolRegistry::ToolRegistry(
     std::vector<std::unique_ptr<Tool>> tools,
-    std::function<std::string(std::string_view)> save_output)
+    SaveOutput save_output)
     : save_output_(std::move(save_output)) {
-  for (auto& tool : tools) {
-    if (!tool) throw ValidationError("工具不能为空");
-    const auto name = std::string(tool->name());
-    if (name.empty()) throw ValidationError("工具名称不能为空");
-    if (!tool->parameters().is_object()) {
-      throw ValidationError("工具参数 Schema 必须是对象：" + name);
-    }
-    auto inserted = tools_.emplace(
-        name,
-        std::shared_ptr<const Tool>(std::move(tool)));
-    if (!inserted.second) {
-      throw ValidationError("工具名称重复：" + name);
-    }
+  for (auto& tool : tools) add_tool(std::move(tool));
+}
+
+void ToolRegistry::add_tool(std::unique_ptr<Tool> tool) {
+  if (!tool) throw ValidationError("工具不能为空");
+  const auto name = std::string(tool->name());
+  if (name.empty()) throw ValidationError("工具名称不能为空");
+  if (!tool->parameters().is_object()) {
+    throw ValidationError("工具参数 Schema 必须是对象：" + name);
+  }
+  auto inserted = tools_.emplace(
+      name,
+      std::shared_ptr<const Tool>(std::move(tool)));
+  if (!inserted.second) {
+    throw ValidationError("工具名称重复：" + name);
   }
 }
 
-Json ToolRegistry::definitions() const {
+Json ToolRegistry::definitions(const ModelConfig& config) const {
   Json result = Json::array();
   for (const auto& [name, tool] : tools_) {
     (void)name;
+    if (!tool->available(config)) continue;
     result.push_back(tool_definition(*tool));
   }
   return result;
@@ -99,23 +104,16 @@ ToolSettlement ToolRegistry::settle(
   } catch (const PermissionDeclinedError&) {
     throw;
   } catch (const OperationCancelledError&) {
-      return {tool->name(), "error", Json(), Json::array(), {}, "工具调用已取消",
-              {{"effect", tool->effect()}, {"failureKind", "aborted"}}};
+    return {tool->name(), "error", Json(), Json::array(), {}, "工具调用已取消",
+            {{"effect", tool->effect()}, {"failureKind", "aborted"}}};
   } catch (const ToolFailure& error) {
-      return {tool->name(), "error", Json(), Json::array(), {}, error.what(),
-              {{"effect", tool->effect()}, {"failureKind", error.kind()}, {"retryable", error.retryable()}}};
+    return {tool->name(), "error", Json(), Json::array(), {}, error.what(),
+            {{"effect", tool->effect()}, {"failureKind", error.kind()}, {"retryable", error.retryable()}}};
   } catch (const std::exception& error) {
     logger.error("工具抛出未预期错误", {{"name", call.name}, {"error", error.what()}});
-      return {tool->name(), "error", Json(), Json::array(), {}, "工具执行失败：" + std::string(error.what()),
-              {{"effect", tool->effect()}, {"failureKind", "internal"}}};
+    return {tool->name(), "error", Json(), Json::array(), {}, "工具执行失败：" + std::string(error.what()),
+            {{"effect", tool->effect()}, {"failureKind", "internal"}}};
   }
-}
-
-ToolRegistry ToolRegistry::with_web_config(const ModelConfig& config) const {
-  auto all = create_builtin_tools();
-  auto web = create_web_tools(config);
-  for (auto& tool : web) all.push_back(std::move(tool));
-  return ToolRegistry(std::move(all), save_output_);
 }
 
 }  // namespace koda

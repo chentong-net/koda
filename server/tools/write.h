@@ -1,6 +1,6 @@
 #pragma once
 
-#include "tool.h"
+#include "../../core/tools/tool.h"
 
 namespace koda {
 

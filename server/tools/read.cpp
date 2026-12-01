@@ -1,6 +1,6 @@
 #include "read.h"
 
-#include "../common/errors.h"
+#include "../../core/common/errors.h"
 #include "tool_path.h"
 
 #include <algorithm>

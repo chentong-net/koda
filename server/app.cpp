@@ -18,6 +18,10 @@ KodaServer::KodaServer(koda::Core& core, ServerConfig config)
   register_routes();
 }
 
+void KodaServer::config_tool(std::unique_ptr<koda::Tool> tool) {
+  core_.add_tool(std::move(tool));
+}
+
 void KodaServer::configure_http() {
   server_.set_socket_options([](socket_t socket) {
     httplib::set_socket_opt(socket, SOL_SOCKET, SO_REUSEADDR, 1);

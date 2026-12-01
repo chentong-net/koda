@@ -15,6 +15,7 @@ struct Core::Impl {
   PermissionService permissions;
   QuestionService questions;
   ImageService images;
+  ToolRegistry tools;
   Runner runner;
   WorkspaceManager workspaces;
   bool initialized = false;
@@ -25,6 +26,9 @@ struct Core::Impl {
         prompt_profiles(paths.prompt),
         sessions(store, hub, model_configs, prompt_profiles),
         permissions(paths),
+        tools([this](std::string_view content) {
+          return store.save_tool_output(content);
+        }),
         runner(
             sessions,
             model_configs,
@@ -33,11 +37,8 @@ struct Core::Impl {
             questions,
             hub,
             paths,
-            [this](const ModelConfig& config) {
-              ToolRegistry base(
-                  create_builtin_tools(),
-                  [this](std::string_view content) { return store.save_tool_output(content); });
-              return base.with_web_config(config);
+            [this](const ModelConfig&) {
+              return tools;
             }),
         workspaces(
             paths,
@@ -70,6 +71,10 @@ Core::~Core() {
 
 std::string Core::version() {
   return "0.1.0";
+}
+
+void Core::add_tool(std::unique_ptr<Tool> tool) {
+  impl_->tools.add_tool(std::move(tool));
 }
 
 void Core::initialize() {
