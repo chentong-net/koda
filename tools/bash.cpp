@@ -1,4 +1,4 @@
-#include "bash.h"
+#include "tools/bash.h"
 
 #include "common/errors.h"
 
@@ -14,7 +14,7 @@
 #include <cstring>
 #include <thread>
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 constexpr std::int64_t kDefaultTimeoutMs = 120000;
@@ -231,4 +231,4 @@ std::unique_ptr<Tool> bash_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

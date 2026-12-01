@@ -2,7 +2,7 @@
 
 #include "common/errors.h"
 
-namespace koda {
+namespace koda::tools {
 
 ResolvedPath resolve_tool_path(const ToolContext& context, const std::string& input) {
   if (trim(input).empty()) throw ToolFailure("路径不能为空", "invalid_input");
@@ -31,4 +31,4 @@ void ensure_path_authorized(const ResolvedPath& path, const ToolContext& context
   context.authorize("external_directory", {path.absolute.generic_string()}, {});
 }
 
-}  // namespace koda
+}  // namespace koda::tools

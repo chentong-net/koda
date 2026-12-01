@@ -1,9 +1,9 @@
-#include "edit.h"
+#include "tools/edit.h"
 
 #include "common/errors.h"
 #include "tool_path.h"
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 std::size_t count_occurrences(const std::string& text, const std::string& needle) {
@@ -116,4 +116,4 @@ std::unique_ptr<Tool> edit_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

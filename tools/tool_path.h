@@ -2,7 +2,7 @@
 
 #include "tools/tool.h"
 
-namespace koda {
+namespace koda::tools {
 
 struct ResolvedPath {
   fs::path absolute;
@@ -13,4 +13,4 @@ struct ResolvedPath {
 ResolvedPath resolve_tool_path(const ToolContext& context, const std::string& input);
 void ensure_path_authorized(const ResolvedPath& path, const ToolContext& context);
 
-}  // namespace koda
+}  // namespace koda::tools

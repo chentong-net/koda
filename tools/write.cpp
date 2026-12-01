@@ -1,11 +1,11 @@
-#include "write.h"
+#include "tools/write.h"
 
 #include "common/errors.h"
 #include "tool_path.h"
 
 #include <algorithm>
 
-namespace koda {
+namespace koda::tools {
 
 std::unique_ptr<Tool> write_tool() {
   return std::make_unique<FunctionTool>(
@@ -59,4 +59,4 @@ std::unique_ptr<Tool> write_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

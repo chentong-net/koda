@@ -1,7 +1,8 @@
-#include "web_tools.h"
+#include "tools/web.h"
 
 #include "common/errors.h"
 #include "common/log.h"
+#include "config/model_config.h"
 
 #include <netdb.h>
 #include <sys/socket.h>
@@ -20,7 +21,7 @@
 #include <algorithm>
 #include <set>
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 auto logger = create_logger("tool.web");
@@ -463,4 +464,4 @@ std::unique_ptr<Tool> web_fetch_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

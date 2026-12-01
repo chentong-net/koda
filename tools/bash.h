@@ -2,8 +2,8 @@
 
 #include "tools/tool.h"
 
-namespace koda {
+namespace koda::tools {
 
 std::unique_ptr<Tool> bash_tool();
 
-}  // namespace koda
+}  // namespace koda::tools

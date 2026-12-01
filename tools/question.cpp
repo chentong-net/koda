@@ -1,8 +1,8 @@
-#include "question_tool.h"
+#include "tools/question.h"
 
 #include "common/errors.h"
 
-namespace koda {
+namespace koda::tools {
 
 std::unique_ptr<Tool> question_tool() {
   const Json parameters = Json::parse(R"({
@@ -102,4 +102,4 @@ std::unique_ptr<Tool> question_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

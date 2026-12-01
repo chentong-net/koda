@@ -2,8 +2,8 @@
 
 #include "tools/tool.h"
 
-namespace koda {
+namespace koda::tools {
 
 std::unique_ptr<Tool> glob_tool();
 
-}  // namespace koda
+}  // namespace koda::tools

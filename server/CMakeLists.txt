@@ -21,22 +21,21 @@ if(NOT KODA_SERVER_ARTIFACT MATCHES "^(EXECUTABLE|STATIC|SHARED)$")
   )
 endif()
 
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND
+   KODA_SERVER_ARTIFACT STREQUAL "EXECUTABLE" AND
+   NOT TARGET koda_tools)
+  add_subdirectory(
+    "${CMAKE_CURRENT_LIST_DIR}/../tools"
+    "${CMAKE_BINARY_DIR}/koda_tools"
+  )
+endif()
+
 file(GLOB_RECURSE KODA_SERVER_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_LIST_DIR}/*.cpp"
 )
-list(FILTER KODA_SERVER_SOURCES EXCLUDE REGEX
-  "/tools/"
-)
-
-file(GLOB_RECURSE KODA_SERVER_TOOL_SOURCES CONFIGURE_DEPENDS
-  "${CMAKE_CURRENT_LIST_DIR}/tools/*.cpp"
-)
 
 if(KODA_SERVER_ARTIFACT STREQUAL "EXECUTABLE")
-  add_executable(koda_server
-    ${KODA_SERVER_SOURCES}
-    ${KODA_SERVER_TOOL_SOURCES}
-  )
+  add_executable(koda_server ${KODA_SERVER_SOURCES})
 elseif(KODA_SERVER_ARTIFACT STREQUAL "STATIC")
   list(REMOVE_ITEM KODA_SERVER_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
@@ -53,7 +52,14 @@ elseif(KODA_SERVER_ARTIFACT STREQUAL "SHARED")
 endif()
 
 target_include_directories(koda_server PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
-target_link_libraries(koda_server PUBLIC koda_core)
+if(KODA_SERVER_ARTIFACT STREQUAL "EXECUTABLE")
+  target_link_libraries(koda_server PRIVATE
+    koda_tools
+    koda_core
+  )
+else()
+  target_link_libraries(koda_server PUBLIC koda_core)
+endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(koda_server PRIVATE

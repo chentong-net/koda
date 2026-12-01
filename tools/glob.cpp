@@ -1,4 +1,4 @@
-#include "glob.h"
+#include "tools/glob.h"
 
 #include "common/errors.h"
 #include "tool_path.h"
@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <set>
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 constexpr std::size_t kMaxResults = 200;
@@ -96,4 +96,4 @@ std::unique_ptr<Tool> glob_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

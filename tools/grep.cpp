@@ -1,4 +1,4 @@
-#include "grep.h"
+#include "tools/grep.h"
 
 #include "common/errors.h"
 #include "tool_path.h"
@@ -8,7 +8,7 @@
 #include <regex>
 #include <set>
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 constexpr std::size_t kMaxMatches = 200;
@@ -175,4 +175,4 @@ std::unique_ptr<Tool> grep_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

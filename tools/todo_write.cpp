@@ -1,8 +1,8 @@
-#include "todowrite.h"
+#include "tools/todo_write.h"
 
 #include "common/errors.h"
 
-namespace koda {
+namespace koda::tools {
 
 std::unique_ptr<Tool> todo_write_tool() {
   const Json parameters = Json::parse(R"({
@@ -74,4 +74,4 @@ std::unique_ptr<Tool> todo_write_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools

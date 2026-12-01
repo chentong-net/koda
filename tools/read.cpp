@@ -1,4 +1,4 @@
-#include "read.h"
+#include "tools/read.h"
 
 #include "common/errors.h"
 #include "tool_path.h"
@@ -8,7 +8,7 @@
 #include <iomanip>
 #include <sstream>
 
-namespace koda {
+namespace koda::tools {
 namespace {
 
 constexpr std::size_t kDefaultLines = 2000;
@@ -186,4 +186,4 @@ std::unique_ptr<Tool> read_tool() {
   );
 }
 
-}  // namespace koda
+}  // namespace koda::tools
