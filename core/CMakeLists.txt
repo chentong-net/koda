@@ -91,8 +91,9 @@ target_link_libraries(koda_core
   PUBLIC
     Threads::Threads
     koda_json
-    koda_httplib
     koda_tomlplusplus
+  PRIVATE
+    koda_httplib
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

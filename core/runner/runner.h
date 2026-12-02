@@ -5,6 +5,7 @@
 #include "../config/model_config.h"
 #include "../config/paths.h"
 #include "../events/event_hub.h"
+#include "../http/http_client.h"
 #include "../llm/client.h"
 #include "../permission/permission_service.h"
 #include "../question/question_service.h"
@@ -33,7 +34,8 @@ class Runner final : public RunDriver {
       EventHub& event_hub,
       AppPaths paths,
       ToolRegistryFactory tool_factory,
-      LLMClientFactory llm_factory = {});
+      LLMClientFactory llm_factory = {},
+      HttpClientFactory http_client_factory = {});
 
   void wake(const std::string& session_id) override;
   void interrupt(const std::string& session_id) override;
@@ -134,6 +136,7 @@ class Runner final : public RunDriver {
   AppPaths paths_;
   ToolRegistryFactory tool_factory_;
   LLMClientFactory llm_factory_;
+  HttpClientFactory http_client_factory_;
 
   mutable std::mutex mutex_;
   std::condition_variable condition_;

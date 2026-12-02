@@ -56,9 +56,13 @@ if(KODA_SERVER_ARTIFACT STREQUAL "EXECUTABLE")
   target_link_libraries(koda_server PRIVATE
     koda_tools
     koda_core
+    koda_httplib
   )
 else()
-  target_link_libraries(koda_server PUBLIC koda_core)
+  target_link_libraries(koda_server PUBLIC
+    koda_core
+    koda_httplib
+  )
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

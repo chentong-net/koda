@@ -4,6 +4,7 @@
 #include "config/model_config.h"
 #include "config/paths.h"
 #include "events/event_hub.h"
+#include "http/http_client.h"
 #include "image/image_service.h"
 #include "permission/permission_service.h"
 #include "question/question_service.h"
@@ -18,9 +19,13 @@ namespace koda {
 
 class Tool;
 
+struct CoreOptions {
+  HttpClientFactory http_client_factory;
+};
+
 class Core {
  public:
-  Core();
+  explicit Core(CoreOptions options = {});
   ~Core();
 
   Core(const Core&) = delete;
@@ -43,6 +48,7 @@ class Core {
   ImageService& images();
   WorkspaceManager& workspaces();
   Runner& runner();
+  const HttpClientFactory& http_client_factory() const;
 
  private:
   struct Impl;

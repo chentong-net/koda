@@ -111,14 +111,15 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
     send_json(response, 201, success_json(koda::ModelConfigStore::detail(config)));
   });
 
-  server.Post("/api/model-config-tests", [](const httplib::Request& request, httplib::Response& response) {
+  server.Post("/api/model-config-tests", [&core](const httplib::Request& request, httplib::Response& response) {
     const auto body = parse_json_body(request);
     const auto patch = parse_patch(body);
     send_json(response, 200, success_json(koda::test_model_connection(
                                  patch.base_url,
                                  patch.api_key.value_or(""),
                                  patch.headers.value_or(std::map<std::string, std::string>{}),
-                                 patch.model)));
+                                 patch.model,
+                                 core.http_client_factory())));
   });
 
   server.Get(kModelConfigPattern, [&core](const httplib::Request& request, httplib::Response& response) {
@@ -144,7 +145,8 @@ void register_model_config_routes(httplib::Server& server, koda::Core& core) {
                                  config.base_url,
                                  config.api_key,
                                  config.headers,
-                                 config.model)));
+                                 config.model,
+                                 core.http_client_factory())));
   });
 }
 

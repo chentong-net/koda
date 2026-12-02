@@ -3,9 +3,12 @@
 #include "common/log.h"
 #include "tools/tool_registry.h"
 
+#include <utility>
+
 namespace koda {
 
 struct Core::Impl {
+  HttpClientFactory http_client_factory;
   AppPaths paths = AppPaths::fixed();
   EventHub hub;
   EventStore store;
@@ -20,12 +23,16 @@ struct Core::Impl {
   WorkspaceManager workspaces;
   bool initialized = false;
 
-  Impl()
-      : store(paths),
+  explicit Impl(CoreOptions options)
+      : http_client_factory(
+            normalize_http_client_factory(
+                std::move(options.http_client_factory))),
+        store(paths),
         model_configs(paths.config),
         prompt_profiles(paths.prompt),
         sessions(store, hub, model_configs, prompt_profiles),
         permissions(paths),
+        images(http_client_factory),
         tools([this](std::string_view content) {
           return store.save_tool_output(content);
         }),
@@ -39,7 +46,9 @@ struct Core::Impl {
             paths,
             [this](const ModelConfig&) {
               return tools;
-            }),
+            },
+            {},
+            http_client_factory),
         workspaces(
             paths,
             paths.home.generic_string(),
@@ -60,7 +69,8 @@ struct Core::Impl {
   }
 };
 
-Core::Core() : impl_(std::make_unique<Impl>()) {}
+Core::Core(CoreOptions options)
+    : impl_(std::make_unique<Impl>(std::move(options))) {}
 
 Core::~Core() {
   try {
@@ -139,6 +149,10 @@ WorkspaceManager& Core::workspaces() {
 
 Runner& Core::runner() {
   return impl_->runner;
+}
+
+const HttpClientFactory& Core::http_client_factory() const {
+  return impl_->http_client_factory;
 }
 
 }  // namespace koda

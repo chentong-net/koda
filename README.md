@@ -73,6 +73,21 @@ cors_origin = "*"
 log_level = "info"
 ```
 
+### Custom outbound HTTP client
+
+Core routes outbound HTTP requests through an injectable `HttpClient`. The default factory creates a `HttplibHttpClient`, while embedded callers can provide their own implementation before constructing Core:
+
+```cpp
+koda::CoreOptions options;
+options.http_client_factory = [] {
+  return std::make_unique<MyHttpClient>();
+};
+
+koda::Core core(std::move(options));
+```
+
+The factory is called once per request and may run concurrently. Implementations must deliver response data incrementally through the callback and honor request cancellation. The same options can be passed as the second argument to `koda_server::start`.
+
 ## API Documentation
 
 [Complete API documentation](doc/api-docs.md)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../common/util.h"
+#include "../http/http_client.h"
 #include "../session/types.h"
 
 #include <atomic>
@@ -20,6 +21,7 @@ struct ToolContext {
   const ModelConfig* model_config = nullptr;
   std::string call_id;
   std::shared_ptr<std::atomic<bool>> cancellation;
+  HttpClientFactory http_client_factory;
   std::function<void(
       const std::string& action,
       const std::vector<std::string>& resources,

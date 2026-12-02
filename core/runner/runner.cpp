@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <set>
 #include <thread>
+#include <utility>
 
 namespace koda {
 namespace {
@@ -69,7 +70,8 @@ Runner::Runner(
     EventHub& event_hub,
     AppPaths paths,
     ToolRegistryFactory tool_factory,
-    LLMClientFactory llm_factory)
+    LLMClientFactory llm_factory,
+    HttpClientFactory http_client_factory)
     : sessions_(sessions),
       model_configs_(model_configs),
       prompt_profiles_(prompt_profiles),
@@ -78,14 +80,21 @@ Runner::Runner(
       event_hub_(event_hub),
       paths_(std::move(paths)),
       tool_factory_(std::move(tool_factory)),
-      llm_factory_(std::move(llm_factory)) {
+      llm_factory_(std::move(llm_factory)),
+      http_client_factory_(
+          normalize_http_client_factory(
+              std::move(http_client_factory))) {
   if (!llm_factory_) {
-    llm_factory_ = [](const ModelConfig& config) -> std::unique_ptr<LLMClient> {
-      return std::make_unique<LLMClient>(LLMClientConfig{
-          config.base_url,
-          config.api_key,
-          config.headers,
-      });
+    const auto http_client_factory = http_client_factory_;
+    llm_factory_ = [http_client_factory](
+                       const ModelConfig& config) -> std::unique_ptr<LLMClient> {
+      return std::make_unique<LLMClient>(
+          LLMClientConfig{
+              config.base_url,
+              config.api_key,
+              config.headers,
+          },
+          http_client_factory);
     };
   }
 }
@@ -569,6 +578,7 @@ Runner::TurnResult Runner::stream_turn(
       context.model_config = &runtime.model;
       context.call_id = call.call_id;
       context.cancellation = cancelled;
+      context.http_client_factory = http_client_factory_;
       context.authorize = [&](const std::string& action,
                               const std::vector<std::string>& resources,
                               const std::vector<std::string>& save) {

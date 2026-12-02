@@ -394,13 +394,16 @@ Json test_model_connection(
     const std::string& base_url,
     const std::string& api_key,
     const std::map<std::string, std::string>& headers,
-    const std::string& model) {
+    const std::string& model,
+    const HttpClientFactory& http_client_factory) {
   const auto started = std::chrono::steady_clock::now();
   if (trim(model).empty()) {
     return {{"ok", false}, {"latencyMs", 0}, {"model", model}, {"message", "模型 ID 尚未配置"}};
   }
   try {
-    LLMClient client({base_url, api_key, headers, 10, 15});
+    LLMClient client(
+        {base_url, api_key, headers, 10, 15},
+        http_client_factory);
     LLMRequest request;
     request.model = model;
     request.system = {"你是模型连通性测试。收到用户输入后只回复 OK，不要调用工具。"};

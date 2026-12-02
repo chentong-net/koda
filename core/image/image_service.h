@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../config/model_config.h"
+#include "../http/http_client.h"
 
 #include <optional>
 
@@ -8,6 +9,8 @@ namespace koda {
 
 class ImageService {
  public:
+  explicit ImageService(HttpClientFactory http_client_factory = {});
+
   Json platforms() const;
   Json prepare(
       const std::optional<std::string>& platform,
@@ -23,7 +26,11 @@ class ImageService {
 
   static ImageFile inspect(const std::string& path);
   static Json base64_content(const ImageFile& image);
-  static Json deepseek_content(const ImageFile& image, const ModelConfig& config);
+  Json deepseek_content(
+      const ImageFile& image,
+      const ModelConfig& config) const;
+
+  HttpClientFactory http_client_factory_;
 };
 
 }  // namespace koda

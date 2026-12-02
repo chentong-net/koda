@@ -73,6 +73,21 @@ cors_origin = "*"
 log_level = "info"
 ```
 
+### 自定义对外 HTTP 客户端
+
+Core 的对外 HTTP 请求统一通过可注入的 `HttpClient` 发送。默认工厂创建 `HttplibHttpClient`，嵌入式调用方可以在构造 Core 前提供自己的实现：
+
+```cpp
+koda::CoreOptions options;
+options.http_client_factory = [] {
+  return std::make_unique<MyHttpClient>();
+};
+
+koda::Core core(std::move(options));
+```
+
+工厂会为每个请求创建一次客户端，并可能被并发调用。自定义实现必须通过回调增量交付响应数据，并响应请求取消。相同配置可以作为 `koda_server::start` 的第二个参数传入。
+
 ## API 文档
 
 [完整 API 文档](doc/api-docs.md)

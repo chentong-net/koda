@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-if(NOT TARGET koda_httplib OR NOT TARGET koda_json)
+if(NOT TARGET koda_core OR NOT TARGET koda_json)
   message(FATAL_ERROR
     "koda_tools must be configured after the Core dependency targets"
   )
@@ -21,8 +21,9 @@ target_include_directories(koda_tools
     "${CMAKE_CURRENT_LIST_DIR}/../core"
 )
 target_link_libraries(koda_tools
+  PUBLIC
+    koda_core
   PRIVATE
-    koda_httplib
     koda_json
 )
 

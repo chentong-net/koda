@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <iostream>
 #include <thread>
+#include <utility>
 
 namespace koda_server {
 namespace {
@@ -25,7 +26,9 @@ void request_stop(int) {
 
 }  // namespace
 
-int start(const std::function<void(KodaServer&)>& configure) {
+int start(
+    const std::function<void(KodaServer&)>& configure,
+    koda::CoreOptions core_options) {
   stop_requested = 0;
   try {
     const auto working_directory = std::filesystem::current_path();
@@ -35,7 +38,7 @@ int start(const std::function<void(KodaServer&)>& configure) {
     const auto paths = koda::AppPaths::fixed();
     koda::ensure_directory(paths.state, 0700);
     InstanceLock instance_lock(paths.state / "server.lock");
-    koda::Core core;
+    koda::Core core(std::move(core_options));
     core.initialize();
     KodaServer server(core, config);
     if (configure) configure(server);

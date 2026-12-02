@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../common/util.h"
+#include "../http/http_client.h"
 
 #include <cstdint>
 #include <map>
@@ -93,6 +94,7 @@ Json test_model_connection(
     const std::string& base_url,
     const std::string& api_key,
     const std::map<std::string, std::string>& headers,
-    const std::string& model);
+    const std::string& model,
+    const HttpClientFactory& http_client_factory = {});
 
 }  // namespace koda

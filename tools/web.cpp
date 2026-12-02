@@ -3,23 +3,17 @@
 #include "common/errors.h"
 #include "common/log.h"
 #include "config/model_config.h"
+#include "http/http_client.h"
 
 #include <netdb.h>
 #include <sys/socket.h>
 
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#endif
-#include <httplib.h>
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#endif
-
 #include <arpa/inet.h>
 
 #include <algorithm>
+#include <chrono>
 #include <set>
+#include <utility>
 
 namespace koda::tools {
 namespace {
@@ -44,48 +38,93 @@ ProviderResult post_json(
     const std::string& api_key,
     const std::string& path,
     const Json& body,
+    const HttpClientFactory& http_client_factory,
     const std::shared_ptr<std::atomic<bool>>& cancellation) {
   if (cancellation && cancellation->load(std::memory_order_acquire)) {
     throw OperationCancelledError("联网请求已取消");
   }
   const auto parsed = parse_http_url(provider_base_url(provider));
   if (!parsed) throw ToolFailure("联网服务地址不合法", "internal");
-  httplib::Client client(parsed->scheme + "://" + parsed->host + ":" +
-                        std::to_string(parsed->port));
-  client.set_connection_timeout(10, 0);
-  client.set_read_timeout(
-      static_cast<time_t>(config.web_timeout_ms / 1000),
-      static_cast<time_t>((config.web_timeout_ms % 1000) * 1000));
-  client.set_write_timeout(30, 0);
-  client.set_follow_location(true);
-  client.set_payload_max_length(static_cast<size_t>(config.web_max_response_bytes));
-  client.enable_server_certificate_verification(true);
 
-  httplib::Headers headers = {
+  HttpHeaders headers = {
       {"Accept", "application/json"},
       {"Authorization", "Bearer " + api_key},
       {"User-Agent", "Koda/0.1"},
+      {"Content-Type", "application/json"},
   };
-  // Post() 的重载会追加 Content-Type，确保 JSON 请求只携带一个类型头。
-  headers.erase("Content-Type");
-  auto result = client.Post(
-      join_url_path(parsed->base_path, path),
-      headers,
-      body.dump(),
-      "application/json");
-  if (cancellation && cancellation->load(std::memory_order_acquire)) {
-    throw OperationCancelledError("联网请求已取消");
-  }
-  if (!result) {
+  HttpRequest request;
+  request.method = "POST";
+  request.url = provider_base_url(provider) + join_url_path(parsed->base_path, path);
+  request.headers = std::move(headers);
+  request.body = body.dump();
+  request.connection_timeout = std::chrono::seconds(10);
+  request.read_timeout = std::chrono::milliseconds(config.web_timeout_ms);
+  request.write_timeout = std::chrono::seconds(30);
+  request.max_response_bytes =
+      static_cast<std::size_t>(config.web_max_response_bytes);
+  request.follow_redirects = true;
+  request.verify_tls = true;
+  request.cancellation = cancellation;
+
+  std::string response_body;
+  bool response_too_large = false;
+  const auto maximum =
+      static_cast<std::size_t>(config.web_max_response_bytes);
+  HttpResponse response;
+  try {
+    auto factory =
+        normalize_http_client_factory(http_client_factory);
+    auto client = factory();
+    if (!client) {
+      throw ToolFailure("HTTP 客户端工厂返回空实现", "internal");
+    }
+    response = client->send(
+        request,
+        [&](std::string_view data) {
+          if (data.size() > maximum ||
+              response_body.size() > maximum - data.size()) {
+            response_too_large = true;
+            return false;
+          }
+          response_body.append(data.data(), data.size());
+          return true;
+        });
+  } catch (const OperationCancelledError&) {
+    throw;
+  } catch (const HttpClientError& error) {
+    if (response_too_large ||
+        error.kind() == HttpClientErrorKind::response_too_large) {
+      throw ToolFailure("厂商响应超过配置的大小上限", "invalid_input");
+    }
+    if (error.kind() == HttpClientErrorKind::cancelled ||
+        (cancellation &&
+         cancellation->load(std::memory_order_acquire))) {
+      throw OperationCancelledError("联网请求已取消");
+    }
     throw ToolFailure(
-        "无法连接 " + provider + " 服务：" + httplib::to_string(result.error()),
+        "无法连接 " + provider + " 服务：" + error.what(),
+        "transient",
+        true);
+  } catch (const std::exception& error) {
+    if (response_too_large) {
+      throw ToolFailure("厂商响应超过配置的大小上限", "invalid_input");
+    }
+    if (cancellation &&
+        cancellation->load(std::memory_order_acquire)) {
+      throw OperationCancelledError("联网请求已取消");
+    }
+    throw ToolFailure(
+        "无法连接 " + provider + " 服务：" + error.what(),
         "transient",
         true);
   }
-  if (result->body.size() > static_cast<std::size_t>(config.web_max_response_bytes)) {
+  if (cancellation && cancellation->load(std::memory_order_acquire)) {
+    throw OperationCancelledError("联网请求已取消");
+  }
+  if (response_body.size() > maximum) {
     throw ToolFailure("厂商响应超过配置的大小上限", "invalid_input");
   }
-  return {result->status, result->body};
+  return {response.status, std::move(response_body)};
 }
 
 Json parse_response(const ProviderResult& response, const std::string& provider) {
@@ -118,6 +157,7 @@ Json search(
     const std::string& api_key,
     const std::string& query,
     int limit,
+    const HttpClientFactory& http_client_factory,
     const std::shared_ptr<std::atomic<bool>>& cancellation) {
   Json body;
   std::string path;
@@ -147,7 +187,15 @@ Json search(
     };
   }
   auto raw = parse_response(
-      post_json(config, provider, api_key, path, body, cancellation), provider);
+      post_json(
+          config,
+          provider,
+          api_key,
+          path,
+          body,
+          http_client_factory,
+          cancellation),
+      provider);
   Json results = Json::array();
   const Json* items = nullptr;
   if (provider == "glm") {
@@ -192,6 +240,7 @@ Json fetch_page(
     const std::string& provider,
     const std::string& api_key,
     const std::string& url,
+    const HttpClientFactory& http_client_factory,
     const std::shared_ptr<std::atomic<bool>>& cancellation) {
   Json body;
   std::string path;
@@ -220,7 +269,15 @@ Json fetch_page(
     };
   }
   const auto raw = parse_response(
-      post_json(config, provider, api_key, path, body, cancellation), provider);
+      post_json(
+          config,
+          provider,
+          api_key,
+          path,
+          body,
+          http_client_factory,
+          cancellation),
+      provider);
   std::string content;
   std::string title;
   if (provider == "glm") {
@@ -372,6 +429,7 @@ std::unique_ptr<Tool> web_search_tool() {
             config.web_search.api_key,
             query,
             limit,
+            context.http_client_factory,
             context.cancellation);
         logger.info("网页搜索完成", {
             {"provider", provider},
@@ -435,6 +493,7 @@ std::unique_ptr<Tool> web_fetch_tool() {
             provider,
             config.web_fetch.api_key,
             url,
+            context.http_client_factory,
             context.cancellation);
         std::string text =
             "<web-page provider=\"" + provider + "\" url=\"" + url + "\">\n";
