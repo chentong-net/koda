@@ -28,9 +28,9 @@ When Server is built as an executable, it links both Core and Tools. Static and 
 - CMake 3.20 or later
 - C++17
 
-Dependencies are bundled with the project, with OpenSSL provided as a Git submodule.
+Dependencies are bundled with the project. The default build compiles OpenSSL from the Git submodule and enables the cpp-httplib-based default outbound HTTP client.
 
-If the submodule has not been initialized, run:
+When the default OpenSSL build is enabled, initialize the submodule if needed:
 
 ```bash
 git submodule update --init --recursive
@@ -44,6 +44,15 @@ From the project root:
 cmake -S . -B build
 cmake --build build --parallel
 ```
+
+`KODA_ENABLE_OPENSSL` defaults to `ON`. Hosts that provide their own `HttpClient` and do not need the default outbound client can disable OpenSSL:
+
+```bash
+cmake -S . -B build-no-openssl -DKODA_ENABLE_OPENSSL=OFF
+cmake --build build-no-openssl --parallel
+```
+
+The disabled configuration does not build or link OpenSSL and does not compile `HttplibHttpClient`. Server retains its plain HTTP and SSE service implementation, but Core and Server outbound requests require an injected client through `CoreOptions`. The default `koda_server` executable does not embed a platform client, so this configuration must be started by a host that injects one through `koda_server::start`; construction fails with a clear error when no implementation is supplied.
 
 ### Run
 
@@ -75,7 +84,7 @@ log_level = "info"
 
 ### Custom outbound HTTP client
 
-Core routes outbound HTTP requests through an injectable `HttpClient`. The default factory creates a `HttplibHttpClient`, while embedded callers can provide their own implementation before constructing Core:
+Core routes outbound HTTP requests through an injectable `HttpClient`. With OpenSSL enabled, the default factory creates a `HttplibHttpClient`; embedded callers can provide their own implementation before constructing Core:
 
 ```cpp
 koda::CoreOptions options;

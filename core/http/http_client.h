@@ -77,9 +77,10 @@ class HttpClient {
 using HttpClientFactory =
     std::function<std::unique_ptr<HttpClient>()>;
 
-// Creates a request-scoped client factory backed by cpp-httplib.
+// Returns the build-configured default request-scoped client factory.
+// Builds without the default client throw std::runtime_error.
 HttpClientFactory default_http_client_factory();
-// Replaces an empty factory with the default cpp-httplib implementation.
+// Replaces an empty factory with the build-configured default.
 HttpClientFactory normalize_http_client_factory(HttpClientFactory factory);
 
 }  // namespace koda

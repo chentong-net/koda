@@ -28,9 +28,9 @@ Server 构建为可执行文件时会同时链接 Core 与 Tools；构建为静�
 - CMake 3.20 或更高版本
 - C++17
 
-依赖库随项目提供，其中 OpenSSL 通过 Git submodule 引入。
+依赖库随项目提供。默认构建会通过 Git submodule 编译 OpenSSL，并启用基于 cpp-httplib 的默认出站 HTTP 客户端。
 
-如果尚未初始化 submodule，请先执行：
+启用默认 OpenSSL 构建设置时，如果尚未初始化 submodule，请先执行：
 
 ```bash
 git submodule update --init --recursive
@@ -44,6 +44,15 @@ git submodule update --init --recursive
 cmake -S . -B build
 cmake --build build --parallel
 ```
+
+`KODA_ENABLE_OPENSSL` 默认为 `ON`。宿主已经提供自己的 `HttpClient`、不需要默认出站客户端时，可以关闭 OpenSSL：
+
+```bash
+cmake -S . -B build-no-openssl -DKODA_ENABLE_OPENSSL=OFF
+cmake --build build-no-openssl --parallel
+```
+
+关闭后不会构建或链接 OpenSSL，也不会编译 `HttplibHttpClient`。Server 仍保留普通 HTTP 与 SSE 的服务实现，但 Core 和 Server 的出站请求必须通过 `CoreOptions` 注入客户端实现。默认的 `koda_server` 可执行程序没有内置平台客户端，因此该构建需要由宿主通过 `koda_server::start` 注入后再启动；未注入时会在 Core 构造阶段返回明确错误。
 
 ### 启动
 
@@ -75,7 +84,7 @@ log_level = "info"
 
 ### 自定义对外 HTTP 客户端
 
-Core 的对外 HTTP 请求统一通过可注入的 `HttpClient` 发送。默认工厂创建 `HttplibHttpClient`，嵌入式调用方可以在构造 Core 前提供自己的实现：
+Core 的对外 HTTP 请求统一通过可注入的 `HttpClient` 发送。启用 OpenSSL 时，默认工厂创建 `HttplibHttpClient`；嵌入式调用方可以在构造 Core 前提供自己的实现：
 
 ```cpp
 koda::CoreOptions options;
