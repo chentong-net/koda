@@ -1,6 +1,8 @@
 #include "core.h"
 
 #include "common/log.h"
+#include "image/base64_image_service.h"
+#include "image/deepseek_files_image_service.h"
 #include "tools/tool_registry.h"
 
 #include <utility>
@@ -17,7 +19,7 @@ struct Core::Impl {
   SessionManager sessions;
   PermissionService permissions;
   QuestionService questions;
-  ImageService images;
+  ImageServiceRegistry images;
   ToolRegistry tools;
   Runner runner;
   WorkspaceManager workspaces;
@@ -32,7 +34,7 @@ struct Core::Impl {
         prompt_profiles(paths.prompt),
         sessions(store, hub, model_configs, prompt_profiles),
         permissions(paths),
-        images(http_client_factory),
+        images("base64"),
         tools([this](std::string_view content) {
           return store.save_tool_output(content);
         }),
@@ -65,6 +67,8 @@ struct Core::Impl {
               }
               return deleted;
             }) {
+    images.add(std::make_unique<Base64ImageService>());
+    images.add(std::make_unique<DeepSeekFilesImageService>(http_client_factory));
     sessions.set_run_driver(&runner);
   }
 };
@@ -85,6 +89,10 @@ std::string Core::version() {
 
 void Core::add_tool(std::unique_ptr<Tool> tool) {
   impl_->tools.add_tool(std::move(tool));
+}
+
+void Core::add_image_service(std::unique_ptr<ImageService> service) {
+  impl_->images.add(std::move(service));
 }
 
 void Core::initialize() {
@@ -139,7 +147,7 @@ QuestionService& Core::questions() {
   return impl_->questions;
 }
 
-ImageService& Core::images() {
+ImageServiceRegistry& Core::images() {
   return impl_->images;
 }
 

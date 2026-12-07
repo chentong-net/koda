@@ -5,7 +5,7 @@
 #include "config/paths.h"
 #include "events/event_hub.h"
 #include "http/http_client.h"
-#include "image/image_service.h"
+#include "image/image_service_registry.h"
 #include "permission/permission_service.h"
 #include "question/question_service.h"
 #include "runner/runner.h"
@@ -34,6 +34,7 @@ class Core {
   static std::string version();
 
   void add_tool(std::unique_ptr<Tool> tool);
+  void add_image_service(std::unique_ptr<ImageService> service);
   void initialize();
   void shutdown();
 
@@ -45,7 +46,7 @@ class Core {
   SessionManager& sessions();
   PermissionService& permissions();
   QuestionService& questions();
-  ImageService& images();
+  ImageServiceRegistry& images();
   WorkspaceManager& workspaces();
   Runner& runner();
   const HttpClientFactory& http_client_factory() const;

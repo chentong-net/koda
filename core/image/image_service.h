@@ -1,36 +1,29 @@
 #pragma once
 
+#include "../common/util.h"
 #include "../config/model_config.h"
-#include "../http/http_client.h"
 
-#include <optional>
+#include <string>
+#include <string_view>
 
 namespace koda {
 
+struct ImagePrepareContext {
+  std::string path;
+  // Points to the request-scoped model configuration and is only valid for the
+  // duration of ImageService::prepare.
+  const ModelConfig* model_config = nullptr;
+};
+
 class ImageService {
  public:
-  explicit ImageService(HttpClientFactory http_client_factory = {});
+  virtual ~ImageService() = default;
 
-  Json platforms() const;
-  Json prepare(
-      const std::optional<std::string>& platform,
-      const std::string& path,
-      const std::optional<ModelConfig>& model_config) const;
-
- private:
-  struct ImageFile {
-    std::string name;
-    std::string mime;
-    std::vector<std::uint8_t> data;
-  };
-
-  static ImageFile inspect(const std::string& path);
-  static Json base64_content(const ImageFile& image);
-  Json deepseek_content(
-      const ImageFile& image,
-      const ModelConfig& config) const;
-
-  HttpClientFactory http_client_factory_;
+  // The platform identifier is unique within a running Core instance.
+  virtual std::string_view platform() const noexcept = 0;
+  virtual std::string_view display_name() const noexcept = 0;
+  // Implementations may be called concurrently and must not retain context.
+  virtual Json prepare(const ImagePrepareContext& context) const = 0;
 };
 
 }  // namespace koda

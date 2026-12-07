@@ -15,6 +15,7 @@ class KodaServer {
   KodaServer(koda::Core& core, ServerConfig config);
 
   void config_tool(std::unique_ptr<koda::Tool> tool);
+  void config_image_service(std::unique_ptr<koda::ImageService> service);
   bool bind();
   void run();
   void stop();

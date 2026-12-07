@@ -97,6 +97,18 @@ koda::Core core(std::move(options));
 
 工厂会为每个请求创建一次客户端，并可能被并发调用。自定义实现必须通过回调增量交付响应数据，并响应请求取消。相同配置可以作为 `koda_server::start` 的第二个参数传入。
 
+### 自定义图片服务
+
+Core 默认注册 Base64 与 DeepSeek Files 图片服务。嵌入式宿主可以在 Server 开始接收请求前追加其他 `koda::ImageService`：
+
+```cpp
+koda_server::start([](koda_server::KodaServer& server) {
+  server.config_image_service(make_custom_image_service(config));
+});
+```
+
+自定义实现提供唯一的 `platform` 标识、`display_name` 和 `prepare()`。已注册平台会出现在 `GET /api/images/platforms` 中；图片请求根据 `platform` 选择对应实现。重复的平台标识会在配置阶段被拒绝。
+
 ## API 文档
 
 [完整 API 文档](doc/api-docs.md)

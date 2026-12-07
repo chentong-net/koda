@@ -97,6 +97,18 @@ koda::Core core(std::move(options));
 
 The factory is called once per request and may run concurrently. Implementations must deliver response data incrementally through the callback and honor request cancellation. The same options can be passed as the second argument to `koda_server::start`.
 
+### Custom image services
+
+Core registers the Base64 and DeepSeek Files image services by default. An embedded host can add another `koda::ImageService` before Server starts accepting requests:
+
+```cpp
+koda_server::start([](koda_server::KodaServer& server) {
+  server.config_image_service(make_custom_image_service(config));
+});
+```
+
+The implementation provides a unique `platform` identifier, a `display_name`, and `prepare()`. Registered platforms are included in `GET /api/images/platforms`; image requests select the implementation by their `platform` value. Duplicate platform identifiers are rejected during configuration.
+
 ## API Documentation
 
 [Complete API documentation](doc/api-docs.md)

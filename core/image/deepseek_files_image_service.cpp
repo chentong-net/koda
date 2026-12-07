@@ -1,27 +1,14 @@
-#include "image_service.h"
+#include "deepseek_files_image_service.h"
 
 #include "../common/errors.h"
+#include "../common/util.h"
+#include "image_file.h"
 
-#include <algorithm>
-#include <filesystem>
 #include <string>
 #include <utility>
 
 namespace koda {
 namespace {
-
-constexpr std::uintmax_t kMaxBase64ImageBytes = 10 * 1024 * 1024;
-constexpr std::uintmax_t kMaxDeepSeekImageBytes = 64 * 1024 * 1024;
-
-std::string image_mime(const fs::path& path) {
-  const auto extension = lower_ascii(path.extension().string());
-  if (extension == ".png") return "image/png";
-  if (extension == ".jpg" || extension == ".jpeg") return "image/jpeg";
-  if (extension == ".gif") return "image/gif";
-  if (extension == ".webp") return "image/webp";
-  if (extension == ".bmp") return "image/bmp";
-  throw ValidationError("不支持的图片格式");
-}
 
 std::string multipart_filename(std::string name) {
   name = replace_all(std::move(name), "\"", "%22");
@@ -54,79 +41,28 @@ std::pair<std::string, std::string> multipart_body(
 
 }  // namespace
 
-ImageService::ImageService(HttpClientFactory http_client_factory)
+DeepSeekFilesImageService::DeepSeekFilesImageService(
+    HttpClientFactory http_client_factory)
     : http_client_factory_(
           normalize_http_client_factory(std::move(http_client_factory))) {}
 
-Json ImageService::platforms() const {
-  return {
-      {"defaultPlatform", "base64"},
-      {"platforms",
-       Json::array({
-           {{"platform", "base64"}, {"displayName", "Base64"}},
-           {{"platform", "deepseek-files"}, {"displayName", "DeepSeek Files API"}},
-       })},
-  };
+std::string_view DeepSeekFilesImageService::platform() const noexcept {
+  return "deepseek-files";
 }
 
-Json ImageService::prepare(
-    const std::optional<std::string>& platform,
-    const std::string& path,
-    const std::optional<ModelConfig>& model_config) const {
-  const auto requested = platform ? trim(*platform) : "";
-  const auto image = inspect(path);
-  if (!requested.empty() && requested != "base64" && requested != "deepseek-files") {
-    return {
-        {"adapter", "base64"},
-        {"requestedPlatform", requested},
-        {"fallback", true},
-        {"content", base64_content(image)},
-    };
-  }
-  if (requested.empty() || requested == "base64") {
-    return {
-        {"adapter", "base64"},
-        {"requestedPlatform", requested.empty() ? Json(nullptr) : Json(requested)},
-        {"fallback", requested.empty()},
-        {"content", base64_content(image)},
-    };
-  }
-  if (!model_config) throw ValidationError("请选择 DeepSeek 模型配置");
-  return {
-      {"adapter", "deepseek-files"},
-      {"requestedPlatform", "deepseek-files"},
-      {"fallback", false},
-      {"content", deepseek_content(image, *model_config)},
-  };
+std::string_view DeepSeekFilesImageService::display_name() const noexcept {
+  return "DeepSeek Files API";
 }
 
-ImageService::ImageFile ImageService::inspect(const std::string& path) {
-  const auto resolved = fs::absolute(expand_home(path)).lexically_normal();
-  std::error_code error;
-  if (!fs::is_regular_file(resolved, error) || error) {
-    throw NotFoundError("图片路径不存在或不是普通文件");
+Json DeepSeekFilesImageService::prepare(const ImagePrepareContext& context) const {
+  const auto image = inspect_image_file(context.path);
+  if (context.model_config == nullptr) {
+    throw ValidationError("请选择 DeepSeek 模型配置");
   }
-  const auto size = koda::file_size(resolved);
-  if (size > kMaxDeepSeekImageBytes) throw ValidationError("图片超过 64 MB 上限");
-  return {
-      resolved.filename().generic_string(),
-      image_mime(resolved),
-      read_binary_file(resolved),
-  };
+  return upload(image, *context.model_config);
 }
 
-Json ImageService::base64_content(const ImageFile& image) {
-  if (image.data.size() > kMaxBase64ImageBytes) {
-    throw ValidationError("Base64 图片超过 10 MB 上限");
-  }
-  return {
-      {"type", "image_url"},
-      {"image_url",
-       {{"url", "data:" + image.mime + ";base64," + base64_encode(image.data)}}},
-  };
-}
-
-Json ImageService::deepseek_content(
+Json DeepSeekFilesImageService::upload(
     const ImageFile& image,
     const ModelConfig& config) const {
   if (config.model != "deepseek-flash") {
